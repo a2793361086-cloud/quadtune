@@ -1,0 +1,124 @@
+// Static data: prop sizes, boards, UART devices, safe setting ranges.
+(function (root) {
+  const FPV = (root.FPV = root.FPV || {});
+
+  FPV.PROP_SIZES = [
+    { v: 1.6, label: 'Tiny whoop (31–40 mm)' },
+    { v: 2, label: '2"' },
+    { v: 2.5, label: '2.5"' },
+    { v: 3, label: '3"' },
+    { v: 3.5, label: '3.5"' },
+    { v: 4, label: '4"' },
+    { v: 5, label: '5" (freestyle / race)' },
+    { v: 6, label: '6"' },
+    { v: 7, label: '7" (long range)' },
+  ];
+
+  // uarts = UART numbers physically available. hints = what that UART is usually used for on the board.
+  // Always double-check against the board's wiring diagram.
+  FPV.BOARDS = [
+    { id: 'generic6', name: 'Generic FC – 6 UARTs (F405 / F722 / H7 style)', uarts: [1, 2, 3, 4, 5, 6] },
+    { id: 'generic4', name: 'Generic FC – 4 UARTs (F411 / small AIO)', uarts: [1, 2, 3, 4] },
+    { id: 'generic8', name: 'Generic FC – 8 UARTs (H743 style)', uarts: [1, 2, 3, 4, 5, 6, 7, 8] },
+  ];
+  // Real boards, generated from the Betaflight config repo (js/boards.js). Hints = firmware default wiring.
+  (FPV.BOARD_DB || []).forEach((b) => {
+    const hints = {}, reserved = {};
+    Object.entries(b.hints || {}).forEach(([u, h]) => {
+      hints[u] = h;
+      if (/MSP\/BT/.test(h)) reserved[u] = 'MSP / Bluetooth link (kept enabled)';
+    });
+    FPV.BOARDS.push({
+      id: b.id, name: `${b.name}${b.mf ? ' – ' + b.mf : ''}${b.mcu ? ' (' + b.mcu + ')' : ''}`, uarts: b.uarts, hints, reserved,
+      note: Object.keys(hints).length
+        ? 'Betaflight default wiring for this board is shown next to each UART. Always confirm against your board\'s pad labels.'
+        : 'UART list is from the Betaflight board config. Match UART numbers to your board\'s pad labels (e.g. R6/T6 = UART6).',
+    });
+  });
+
+  // mask = Betaflight serial function mask. needs = which pads you must wire.
+  FPV.DEVICES = [
+    { id: 'rx_crsf', label: 'Receiver – ELRS / Crossfire', help: 'CRSF protocol, wire TX + RX', mask: 64, needs: 'TX+RX', rx: true,
+      features: ['RX_SERIAL', '-RX_PPM'], sets: [['serialrx_provider', 'CRSF']] },
+    { id: 'rx_sbus', label: 'Receiver – SBUS (FrSky / Futaba)', help: 'RX only. Some F4 boards need an SBUS inverter pad', mask: 64, needs: 'RX', rx: true,
+      features: ['RX_SERIAL', '-RX_PPM'], sets: [['serialrx_provider', 'SBUS']] },
+    { id: 'rx_ghst', label: 'Receiver – Ghost', help: 'TX + RX', mask: 64, needs: 'TX+RX', rx: true,
+      features: ['RX_SERIAL', '-RX_PPM'], sets: [['serialrx_provider', 'GHST']] },
+    { id: 'rx_ibus', label: 'Receiver – iBUS (FlySky)', help: 'RX only', mask: 64, needs: 'RX', rx: true,
+      features: ['RX_SERIAL', '-RX_PPM'], sets: [['serialrx_provider', 'IBUS']] },
+    { id: 'rx_spek', label: 'Receiver – Spektrum satellite', help: 'RX only, 3.3V', mask: 64, needs: 'RX', rx: true,
+      features: ['RX_SERIAL', '-RX_PPM'], sets: [['serialrx_provider', 'SPEK2048']] },
+    { id: 'vtx_hd', label: 'HD video – DJI / HDZero / Walksnail', help: 'MSP DisplayPort OSD, TX + RX', mask: 1, needs: 'TX+RX', video: true,
+      features: ['OSD'], sets: [['osd_displayport_device', 'MSP'], ['vcd_video_system', 'HD']] },
+    { id: 'vtx_sa', label: 'Analog VTX control – SmartAudio', help: 'TX only (to VTX SmartAudio pad)', mask: 2048, needs: 'TX', video: true, features: ['OSD'] },
+    { id: 'vtx_tramp', label: 'Analog VTX control – IRC Tramp', help: 'TX only (to VTX Tramp pad)', mask: 4096, needs: 'TX', video: true, features: ['OSD'] },
+    { id: 'gps', label: 'GPS', help: 'TX + RX (GPS TX → FC RX)', mask: 2, needs: 'TX+RX',
+      features: ['GPS'], sets: [['gps_provider', 'UBLOX'], ['gps_auto_baud', 'ON'], ['gps_auto_config', 'ON']], gpsBaud: '57600' },
+    { id: 'esc_telem', label: 'ESC telemetry (wired, BLHeli_32 / AM32)', help: 'Only the FC RX pad is used', mask: 1024, needs: 'RX', features: ['ESC_SENSOR'] },
+    { id: 'bluetooth', label: 'Bluetooth / configurator app (MSP)', help: 'e.g. SpeedyBee app', mask: 1, needs: 'TX+RX' },
+    { id: 'smartport', label: 'FrSky SmartPort telemetry', help: 'TX (inverted on some MCUs)', mask: 32, needs: 'TX', features: ['TELEMETRY'] },
+  ];
+
+  // Ready-to-fly (BNF/PNP) presets. Keys are form field ids. Specs come from retailer/review pages;
+  // anything a listing disagreed on is in `verify` so the user can correct it.
+  FPV.PRESETS = [
+    {
+      id: 'babyape_pro_v3',
+      name: 'DarwinFPV Baby Ape Pro V3 (3", 2–3S)',
+      fields: { propSize: 3, blades: 3, cells: 3, hv: false, capacity: 500, auw: 125, kv: 4300, poles: 14, frame: 'ok', motors: 'new', props: 'good',
+        mount: 'hard', cap: 'yes', bidir: 'unsure', style: 'freestyle', skill: 'beginner' },
+      specs: '3" 142 mm frame · 3016 3-blade props · 1104 4300KV motors · F411 AIO with 15A ESC · ~74 g without battery, ~125 g on a 3S 450–550 mAh pack',
+      verify: [
+        'Motors: most listings say 1104 4300KV, one says 1404. Check the sticker on your motor bell.',
+        'ESC firmware is not stated. If it runs Bluejay/AM32 you can enable bidirectional DShot: set "Bidirectional DShot" to Yes for a cleaner tune.',
+        'Weight is estimated (74 g bare + ~50 g battery). Put your real flying weight in the weight field.',
+      ],
+      sources: [
+        ['GetFPV listing', 'https://www.getfpv.com/darwinfpv-baby-ape-pro-v3-3-quadcopter-w-caddx-ant.html'],
+        ['Oscar Liang BabyApe III review', 'https://oscarliang.com/darwinfpv-babyape-v3/'],
+      ],
+      keepPorts: true, // BNFs ship with receiver/VTX already configured: tune only, don't touch UARTs
+    },
+  ];
+
+  const ENUM_FILTER =['PT1', 'BIQUAD', 'PT2', 'PT3'];
+  const R = (min, max, extra) => Object.assign({ min, max }, extra || {});
+
+  // Every setting the tuner (or the AI) may touch, with hard limits. Anything else is rejected.
+  FPV.RANGES = {
+    p_roll: R(10, 200), p_pitch: R(10, 200), p_yaw: R(10, 200),
+    i_roll: R(10, 220), i_pitch: R(10, 220), i_yaw: R(10, 220),
+    d_roll: R(0, 120), d_pitch: R(0, 120), d_yaw: R(0, 60),
+    d_min_roll: R(0, 100), d_min_pitch: R(0, 100),
+    f_roll: R(0, 400), f_pitch: R(0, 400), f_yaw: R(0, 400),
+    d_max_gain: R(0, 100), d_max_advance: R(0, 100),
+    gyro_lpf1_static_hz: R(0, 1000), gyro_lpf1_dyn_min_hz: R(0, 1000), gyro_lpf1_dyn_max_hz: R(0, 1000),
+    gyro_lpf2_static_hz: R(0, 1000),
+    dterm_lpf1_static_hz: R(0, 500), dterm_lpf1_dyn_min_hz: R(0, 500), dterm_lpf1_dyn_max_hz: R(0, 500),
+    dterm_lpf2_static_hz: R(0, 500),
+    gyro_lpf1_type: { enum: ENUM_FILTER }, gyro_lpf2_type: { enum: ENUM_FILTER },
+    dterm_lpf1_type: { enum: ENUM_FILTER }, dterm_lpf2_type: { enum: ENUM_FILTER },
+    dyn_notch_count: R(0, 5), dyn_notch_q: R(50, 600), dyn_notch_min_hz: R(60, 250), dyn_notch_max_hz: R(300, 1000),
+    vbat_sag_compensation: R(0, 150),
+    battery_capacity: R(0, 20000, { lock: true }),
+    // structural – set by the engine only, never by AI
+    rpm_filter_harmonics: R(0, 3, { lock: true }), motor_poles: R(4, 36, { lock: true }),
+    dshot_bidir: { enum: ['ON', 'OFF'], lock: true },
+    simplified_pids_mode: { enum: ['ON', 'OFF', 'RP'], lock: true },
+    simplified_gyro_filter: { enum: ['ON', 'OFF'], lock: true },
+    simplified_dterm_filter: { enum: ['ON', 'OFF'], lock: true },
+  };
+
+  // Returns a safe value (string/number) or null if the setting is unknown / invalid.
+  FPV.clampSetting = function (name, value) {
+    const r = FPV.RANGES[name];
+    if (!r) return null;
+    if (r.enum) {
+      const v = String(value).toUpperCase();
+      return r.enum.includes(v) ? v : null;
+    }
+    const n = Number(value);
+    if (!Number.isFinite(n)) return null;
+    return Math.round(Math.min(r.max, Math.max(r.min, n)));
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

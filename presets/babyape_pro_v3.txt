@@ -1,0 +1,47 @@
+# QuadTune patch – DarwinFPV Baby Ape Pro V3 (3", 3S, no RPM filter)
+# Paste into Betaflight Configurator > CLI tab. Needs Betaflight 4.3+. Props OFF while pasting.
+# Tip: run `diff all` first and save the output so you can go back.
+
+set simplified_gyro_filter = OFF
+set gyro_lpf1_static_hz = 0
+set gyro_lpf1_dyn_min_hz = 260
+set gyro_lpf1_dyn_max_hz = 540
+set gyro_lpf1_type = PT1
+set gyro_lpf2_static_hz = 540
+set gyro_lpf2_type = PT1
+set dyn_notch_count = 4
+set dyn_notch_q = 283
+set dyn_notch_min_hz = 130
+set dyn_notch_max_hz = 700
+set dshot_bidir = OFF
+set rpm_filter_harmonics = 0
+
+profile 0
+set simplified_pids_mode = OFF
+set simplified_dterm_filter = OFF
+set p_roll = 48
+set p_pitch = 52
+set i_roll = 83
+set i_pitch = 87
+set d_min_roll = 29
+set d_min_pitch = 32
+set d_roll = 38
+set d_pitch = 42
+set p_yaw = 46
+set i_yaw = 83
+set d_yaw = 0
+set f_yaw = 128
+set f_roll = 128
+set f_pitch = 133
+set d_max_gain = 30
+set d_max_advance = 20
+set battery_capacity = 500
+set vbat_sag_compensation = 100
+set dterm_lpf1_static_hz = 84
+set dterm_lpf1_dyn_min_hz = 84
+set dterm_lpf1_dyn_max_hz = 164
+set dterm_lpf1_type = PT1
+set dterm_lpf2_static_hz = 164
+set dterm_lpf2_type = PT1
+
+save

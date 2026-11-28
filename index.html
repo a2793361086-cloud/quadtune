@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuadTune – Easy Betaflight Tuning</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Quad<span>Tune</span></h1>
+  <p>Describe your quad. Get a safe Betaflight tune + port setup you can paste straight into the CLI.</p>
+  <nav id="steps">
+    <button data-go="1">1 · Your quad</button>
+    <button data-go="2">2 · Flight controller</button>
+    <button data-go="3">3 · Your CLI</button>
+    <button data-go="4">4 · Result</button>
+  </nav>
+</header>
+
+<main>
+<!-- STEP 1 -->
+<section id="step1">
+  <h2>Tell us about your quad</h2>
+  <label class="wide">Bought it ready-to-fly (BNF / PNP)? Start from your model:
+    <select id="preset"><option value="">Custom build – I'll enter everything</option></select></label>
+  <div id="presetInfo" class="warn" hidden></div>
+  <div class="grid">
+    <label>Prop size<select id="propSize"></select></label>
+    <label>Prop blades<select id="blades"><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option></select></label>
+    <label>Battery cells<select id="cells">
+      <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option selected>6</option><option>8</option></select></label>
+    <label>Battery capacity (mAh) <small>optional, enables the battery gauge</small><input id="capacity" type="number" min="50" max="20000" placeholder="e.g. 500"></label>
+    <label class="check"><input type="checkbox" id="hv"> LiHV battery (4.35 V/cell)</label>
+    <label>Weight, ready to fly (g) <small>optional</small><input id="auw" type="number" min="20" max="3000" placeholder="e.g. 620"></label>
+    <label>Motor KV <small>optional, improves filter range</small><input id="kv" type="number" min="500" max="40000" placeholder="e.g. 1750"></label>
+    <label>Motor magnets (poles)<select id="poles"><option value="14" selected>14 (most 5" motors: 2207, 2306…)</option><option value="12">12 (some small/whoop motors)</option><option value="16">16</option></select></label>
+    <label>Flying style<select id="style">
+      <option value="freestyle">Freestyle / general</option><option value="race">Racing</option>
+      <option value="cinematic">Cinematic (smooth)</option><option value="longrange">Long range</option></select></label>
+    <label>Your experience<select id="skill"><option value="beginner">Beginner (safer tune)</option><option value="experienced">Experienced</option></select></label>
+  </div>
+
+  <h3>Build quality</h3>
+  <div class="grid">
+    <label>Frame<select id="frame"><option value="rigid">Rigid carbon, good quality</option><option value="ok" selected>Average / mid-range</option><option value="flexy">Flexy, cheap, arms bend</option></select></label>
+    <label>Motors<select id="motors"><option value="new">New / healthy</option><option value="used">Used, a few crashes</option><option value="bad">Bent bell, gritty, or run hot</option></select></label>
+    <label>Props<select id="props"><option value="good">New, good quality</option><option value="nicked">Slightly nicked / cheap</option><option value="bad">Damaged or unbalanced</option></select></label>
+    <label>FC mounting<select id="mount"><option value="soft">Soft-mounted (rubber grommets)</option><option value="hard">Hard-mounted</option></select></label>
+    <label>Capacitor on battery lead<select id="cap"><option value="yes">Yes</option><option value="no">No / not sure</option></select></label>
+    <label>Bidirectional DShot / RPM filter
+      <select id="bidir"><option value="yes">Yes (Bluejay / AM32 / BLHeli_32)</option><option value="no">No</option><option value="unsure">Not sure</option></select></label>
+  </div>
+
+  <h3>Any problems you're seeing? <small>optional</small></h3>
+  <div class="chips">
+    <label><input type="checkbox" name="sym" value="hot"> Hot motors</label>
+    <label><input type="checkbox" name="sym" value="propwash"> Propwash / wobble on descents</label>
+    <label><input type="checkbox" name="sym" value="bounceback"> Bounceback after flips</label>
+    <label><input type="checkbox" name="sym" value="oscillation"> Fast oscillations / buzz</label>
+    <label><input type="checkbox" name="sym" value="sluggish"> Feels sluggish</label>
+    <label><input type="checkbox" name="sym" value="twitchy"> Feels twitchy</label>
+  </div>
+  <label class="wide">Anything else? <small>(used by the AI review)</small><textarea id="userNote" rows="2" placeholder="e.g. Quad oscillates only at full throttle punch-outs"></textarea></label>
+  <div class="nav"><span></span><button class="primary" data-go="2">Next →</button></div>
+</section>
+
+<!-- STEP 2 -->
+<section id="step2" hidden>
+  <h2>Flight controller &amp; UARTs</h2>
+  <label class="wide">Which flight controller do you have? <small>start typing, e.g. "speedybee", "matek", "SPEEDYBEEF405V3". Not listed? Pick a Generic one.</small>
+    <input id="board" list="boardList" autocomplete="off" placeholder="Search 600+ boards…"></label>
+  <datalist id="boardList"></datalist>
+  <p class="hint" id="boardNote"></p>
+  <p>For each device on your quad, pick the <b>UART</b> it is soldered to (look at the pad labels, e.g. <code>R6/T6</code> = UART6). Leave the rest "not used".</p>
+  <div id="devices"></div>
+  <div id="portWarn" class="warn" hidden></div>
+  <div class="checks">
+    <label class="check"><input type="checkbox" id="doSetup" checked> Configure ports &amp; basics (UARTs, receiver, OSD, battery, arming)</label>
+    <label class="check"><input type="checkbox" id="doTune" checked> Tune PIDs &amp; filters</label>
+    <label class="check"><input type="checkbox" id="clearUnassigned" checked> Clear UARTs I left as "not used" (avoids conflicts)</label>
+    <label class="check"><input type="checkbox" id="armSw" checked> Arm switch on AUX1 (high = armed)</label>
+    <label class="check"><input type="checkbox" id="angleSw" checked> Angle (self-level) mode on AUX2 – great for learning</label>
+  </div>
+  <div class="nav"><button data-go="1">← Back</button><button class="primary" data-go="3">Next →</button></div>
+</section>
+
+<!-- STEP 3 -->
+<section id="step3" hidden>
+  <h2>Your current CLI <small>optional</small></h2>
+  <p>In Betaflight Configurator open the <b>CLI</b> tab, type <code>diff all</code>, copy the output and paste it below. We'll edit your values in place and show exactly what changed. Skip this to get a clean patch instead.</p>
+  <div class="row"><button id="usbRead">🔌 Read from my flight controller (USB)</button><span id="usbInfo" class="hint"></span></div>
+  <p class="hint">Plug the FC in by USB, <b>close Betaflight Configurator</b>, then click. Works in desktop Chrome or Edge. Or paste manually:</p>
+  <textarea id="cli" rows="14" spellcheck="false" placeholder="# Betaflight / STM32F405 (S405) 4.5.1 ...&#10;set p_roll = 45&#10;..."></textarea>
+  <div class="row"><input type="file" id="cliFile" accept=".txt,.cli,.log"> <span id="cliInfo" class="hint"></span></div>
+  <label>PID profile to tune
+    <select id="profile"><option value="0">Profile 1 (index 0)</option><option value="1">Profile 2</option><option value="2">Profile 3</option><option value="3">Profile 4</option></select></label>
+  <div class="nav"><button data-go="2">← Back</button><button class="primary" id="generate">Generate tune ✓</button></div>
+</section>
+
+<!-- STEP 4 -->
+<section id="step4" hidden>
+  <h2>Your tune</h2>
+  <div id="summary"></div>
+  <div class="tabs">
+    <button data-tab="changes" class="on">Changes</button>
+    <button data-tab="patch">Patch to paste</button>
+    <button data-tab="full" id="fullTab">Full CLI (edited)</button>
+    <button data-tab="how">How to apply</button>
+  </div>
+  <div id="tab-changes"></div>
+  <div id="tab-patch" hidden>
+    <textarea id="patchOut" rows="18" readonly spellcheck="false"></textarea>
+    <div class="row"><button data-copy="patchOut">Copy</button><button data-dl="patchOut" data-name="quadtune-patch.txt">Download</button></div>
+  </div>
+  <div id="tab-full" hidden>
+    <textarea id="fullOut" rows="18" readonly spellcheck="false"></textarea>
+    <div class="row"><button data-copy="fullOut">Copy</button><button data-dl="fullOut" data-name="quadtune-full.txt">Download</button></div>
+  </div>
+  <div id="tab-how" hidden>
+    <ol class="how">
+      <li><b>Remove props.</b> Always, while the quad is plugged in on the bench.</li>
+      <li>Connect the FC over USB, open Betaflight Configurator → <b>CLI</b> tab.</li>
+      <li>Optional safety net: type <code>diff all</code> and save the output somewhere.</li>
+      <li>Paste the <b>Patch</b> (or the <b>Full CLI</b>) into the CLI box and press Enter. The last line <code>save</code> writes it and reboots the FC.</li>
+      <li>Check the <b>Receiver</b> tab (sticks move correctly) and <b>Motors</b> tab (spin directions) before flying.</li>
+      <li>Hover low for 20 s, land, and feel the motors. Hot? Come back, tick "Hot motors", and regenerate.</li>
+    </ol>
+  </div>
+
+  <div id="usbWrite" class="ai" hidden>
+    <h3>Send to flight controller <small>USB</small></h3>
+    <p class="hint">Connected. <b>Props OFF.</b> The patch is sent line by line and checked for errors. Nothing is saved until you press "Save &amp; reboot". Disconnecting without saving discards it.</p>
+    <div class="row"><button id="usbSend" class="primary">Send patch</button><button id="usbSave" disabled>Save &amp; reboot</button><button id="usbDisc">Disconnect</button></div>
+    <div id="usbLog" class="hint"></div>
+  </div>
+  <div class="ai">
+    <h3>AI review <small>optional</small></h3>
+    <p class="hint">Claude double-checks the tune and may suggest small tweaks. Only your build description and the proposed values are sent – never your CLI. Suggestions are clamped to safe ranges. Your API key stays in this browser tab.</p>
+    <div class="row">
+      <input id="apiKey" type="password" placeholder="Anthropic API key (sk-ant-…)" autocomplete="off">
+      <button id="askAI">Ask Claude to review</button>
+      <button id="undoAI" hidden>Undo AI changes</button>
+    </div>
+    <div id="aiOut" class="hint"></div>
+  </div>
+  <div class="nav"><button data-go="3">← Back</button><span></span></div>
+</section>
+</main>
+<footer>QuadTune checks values against known-safe ranges, but you fly at your own risk. Always test with props off, then hover low first.</footer>
+
+<script src="js/boards.js"></script>
+<script src="js/data.js"></script>
+<script src="js/cli.js"></script>
+<script src="js/tune.js"></script>
+<script src="js/setup.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/serial.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
