@@ -79,6 +79,58 @@
       ],
       keepPorts: true, // BNFs ship with receiver/VTX already configured: tune only, don't touch UARTs
     },
+    {
+      id: 'meteor75_pro',
+      name: 'BetaFPV Meteor75 Pro (75 mm whoop, 1S)',
+      fields: { propSize: 1.6, blades: 3, cells: 1, hv: true, capacity: 550, auw: 45, kv: 22000, poles: 12, frame: 'ok', motors: 'new', props: 'good',
+        mount: 'hard', cap: 'no', bidir: 'unsure', style: 'freestyle', skill: 'beginner' },
+      specs: '75 mm whoop · 40 mm 3-blade props · 1102 ~21–22k KV motors · 1S 5A AIO FC · ~31 g bare, ~45 g with a 1S 550 mAh pack',
+      verify: [
+        'KV differs by release: older units say 22000KV, 2026 listings say 21000KV. Check your box or motor sticker.',
+        'HD (Walksnail/HDZero) versions are heavier (~35 g bare). Put your real flying weight in the weight field.',
+        'Flight controller changed between releases (F4 5A vs newer G473 Matrix 1S). Motor-pole count (12) is assumed, not confirmed.',
+      ],
+      sources: [
+        ['BetaFPV product page', 'https://betafpv.com/collections/meteor-series/products/meteor75-pro-brushless-whoop-quadcopter'],
+        ['Oscar Liang review', 'https://oscarliang.com/betafpv-meteor75-pro-whoop-analog'],
+      ],
+      keepPorts: true,
+    },
+    {
+      id: 'cinelog25_v2',
+      name: 'GEPRC Cinelog25 V2 (2.5" cinewhoop, 4S)',
+      fields: { propSize: 2.5, blades: 4, cells: 4, hv: false, capacity: 750, auw: 200, kv: 4500, poles: 12, frame: 'rigid', motors: 'new', props: 'good',
+        mount: 'soft', cap: 'yes', bidir: 'unsure', style: 'cinematic', skill: 'beginner' },
+      specs: '114 mm 2.5" ducted frame · HQProp DT63 4-blade props · SpeedX 1404 4500KV motors · 35A AIO FC · 4S 660–850 mAh',
+      verify: [
+        'Weight varies by source: 148 g (analog, no battery), ~171–175 g (HD O3, no battery). With a 4S pack and camera expect 220–260 g. Enter your real weight.',
+        'Motor pole count (12) is assumed. Check against your motor spec.',
+        'ESC firmware is not stated. If bidirectional DShot is supported, set it to Yes for a cleaner tune.',
+        'Do not confuse with the Cinebot25 V2, which is heavier with different motors.',
+      ],
+      sources: [
+        ['Oscar Liang review', 'https://oscarliang.com/geprc-cinelog25-v2/'],
+        ['GetFPV listing', 'https://www.getfpv.com/ready-to-fly-quadcopters/micro-ready-to-fly/geprc-cinelog-25-v2-4s-drone-hd-w-dji-o3.html'],
+      ],
+      keepPorts: true,
+    },
+    {
+      id: 'evoque_f5',
+      name: 'iFlight Nazgul Evoque F5 (5" freestyle, 6S)',
+      fields: { propSize: 5, blades: 3, cells: 6, hv: false, capacity: 1480, auw: 736, kv: 1750, poles: 14, frame: 'rigid', motors: 'new', props: 'good',
+        mount: 'soft', cap: 'yes', bidir: 'yes', style: 'freestyle', skill: 'experienced' },
+      specs: '223 mm 5" DeadCat/True-X frame · XING2 2207 1750KV motors · 6S 1480–1550 mAh · ~490 g bare, ~736 g with a 1480 mAh pack (V3 O4 HD)',
+      verify: [
+        'V2 and V3 differ in weight (V2 O4 ~695 g takeoff, V3 O4 ~736 g). Enter your real flying weight.',
+        'The 1750KV figure is iFlight\'s listing; real KV can differ slightly.',
+        'Bidirectional DShot is assumed on. Turn it off here if your ESC firmware does not support it.',
+      ],
+      sources: [
+        ['Oscar Liang review', 'https://oscarliang.com/iflight-nazgul-evoque-f5'],
+        ['iFlight V3 O4 6S HD', 'https://shop.iflight.com/Nazgul-Evoque-F5-V3-O4-6S-HD-Pro2397'],
+      ],
+      keepPorts: true,
+    },
   ];
 
   const ENUM_FILTER =['PT1', 'BIQUAD', 'PT2', 'PT3'];
