@@ -131,6 +131,88 @@
       ],
       keepPorts: true,
     },
+    // ---- 1S brushless whoops (31–40 mm props). Pole count 12 assumed for all 0702/0802/0703 motors. ----
+    {
+      id: 'air65_ii_freestyle',
+      name: 'BetaFPV Air65 II – Freestyle (65 mm whoop, 1S)',
+      fields: { propSize: 1.6, blades: 3, cells: 1, hv: true, capacity: 300, auw: 26, kv: 25000, poles: 12, frame: 'ok', motors: 'new', props: 'good',
+        mount: 'hard', cap: 'no', bidir: 'unsure', style: 'freestyle', skill: 'beginner' },
+      specs: '65 mm · Gemfan 1219 3-blade props · 0702 25000KV motors · Matrix 1S G4 5-in-1 FC with 12A ESC (Bluejay) · 17.8 g bare, ~26 g with a 1S 300 mAh pack',
+      verify: [
+        'Racing edition is 0702 30000KV and Champion is 36000KV (some users say Champion is nearer 25000KV). Enter your KV if different.',
+        'ESC firmware is reported as Bluejay 0.19, so bidirectional DShot should work. Set it to Yes if enabled in your CLI/Configurator.',
+        'Battery weight is estimated (~8 g). Put your real flying weight in the weight field.',
+      ],
+      sources: [['Oscar Liang Air65 II review', 'https://oscarliang.com/betafpv-air65-ii/']],
+      keepPorts: true,
+    },
+    {
+      id: 'air65_ii_racing',
+      name: 'BetaFPV Air65 II – Racing (65 mm whoop, 1S)',
+      fields: { propSize: 1.6, blades: 3, cells: 1, hv: true, capacity: 300, auw: 26, kv: 30000, poles: 12, frame: 'ok', motors: 'new', props: 'good',
+        mount: 'hard', cap: 'no', bidir: 'unsure', style: 'race', skill: 'experienced' },
+      specs: '65 mm · Gemfan 1207 3-blade props · 0702 30000KV motors · Matrix 1S G4 5-in-1 FC with 12A ESC (Bluejay) · 17.7 g bare, ~26 g with a 1S 300 mAh pack',
+      verify: [
+        'Very high KV on 1S: keep the first hover short and check motor temperature.',
+        'Battery weight is estimated (~8 g). Put your real flying weight in the weight field.',
+      ],
+      sources: [['Oscar Liang Air65 II review', 'https://oscarliang.com/betafpv-air65-ii/']],
+      keepPorts: true,
+    },
+    {
+      id: 'meteor65_pro',
+      name: 'BetaFPV Meteor65 Pro (65 mm whoop, 1S)',
+      fields: { propSize: 1.6, blades: 3, cells: 1, hv: true, capacity: 300, auw: 30, kv: 19500, poles: 12, frame: 'ok', motors: 'new', props: 'good',
+        mount: 'hard', cap: 'no', bidir: 'unsure', style: 'freestyle', skill: 'beginner' },
+      specs: '65 mm · 35 mm props · 0802SE 19500KV motors · F4 1S 5A AIO FC with built-in ELRS · ~22 g bare (analog), ~30 g with a 1S 300 mAh pack',
+      verify: [
+        'The original Meteor65 used 0802 22000KV; the Pro II has a different frame and FC. Check you have the plain Pro.',
+        'O4 / HD versions are heavier. Put your real flying weight in the weight field.',
+        'Propeller blade count (3) is assumed.',
+      ],
+      sources: [['GetFPV listing', 'https://www.getfpv.com/betafpv-meteor65-pro-1s-brushless-whoop-quadcopter-elrs-2-4ghz.html']],
+      keepPorts: true,
+    },
+    {
+      id: 'air75_ii',
+      name: 'BetaFPV Air75 II (75 mm whoop, 1S)',
+      fields: { propSize: 1.6, blades: 3, cells: 1, hv: true, capacity: 450, auw: 30, kv: 22000, poles: 12, frame: 'ok', motors: 'new', props: 'good',
+        mount: 'hard', cap: 'no', bidir: 'unsure', style: 'freestyle', skill: 'beginner' },
+      specs: '75 mm · 40 mm 3-blade props · 0802-class motors · Matrix 1S 5-in-1 II FC · 20–21 g bare (edition dependent), ~30 g with a 1S 450 mAh pack',
+      verify: [
+        'KV is NOT confirmed here (22000 is an estimate). Editions (Champion / Racing / Freestyle) use different motors; check your motor sticker.',
+        'Battery size and weight are estimated. Put your real flying weight in the weight field.',
+      ],
+      sources: [['Banggood listing (weights)', 'https://www.banggood.com/20_2g-Betafpv-Air75-II-75mm-1S-ELRS-2_4GHz-Brushless-Whoop-RC-FPV-Racing-Drone-BNF-with-Matrix-5IN1-II-FC-400mW-VTX-p-2018216.html']],
+      keepPorts: true,
+    },
+    {
+      id: 'beta75_pro',
+      name: 'BetaFPV Beta75 Pro (75 mm whoop, 1S)',
+      fields: { propSize: 1.6, blades: 3, cells: 1, hv: true, capacity: 450, auw: 32, kv: 19000, poles: 12, frame: 'ok', motors: 'new', props: 'good',
+        mount: 'hard', cap: 'no', bidir: 'unsure', style: 'freestyle', skill: 'beginner' },
+      specs: '75 mm · 40 mm props · 0703 19000KV motors · 1S brushless AIO FC · ~32 g with a 1S 450 mAh pack (estimated)',
+      verify: [
+        'Weight and battery size are estimated. Put your real flying weight in the weight field.',
+        'Older Beta75 Pro revisions used different motors. Check the sticker on your motor.',
+      ],
+      sources: [['BetaFPV product page', 'https://betafpv.com/collections/bfcm2025/products/beta75-pro-1s-brushless-bnf-whoop-quadcopter']],
+      keepPorts: true,
+    },
+    {
+      id: 'tinyhawk2',
+      name: 'EMAX Tinyhawk II (75 mm whoop, 1S)',
+      fields: { propSize: 1.6, blades: 4, cells: 1, hv: false, capacity: 450, auw: 40, kv: 16000, poles: 12, frame: 'ok', motors: 'new', props: 'good',
+        mount: 'hard', cap: 'no', bidir: 'no', style: 'freestyle', skill: 'beginner' },
+      specs: '75 mm · 40 mm props · 0802 16000KV motors · 1S AIO FC (BLHeli_S ESC) · ~40 g with a 1S 450 mAh pack (estimated)',
+      verify: [
+        'Weight is estimated. Put your real flying weight in the weight field.',
+        'Stock BLHeli_S ESC does not support bidirectional DShot; leave it set to No unless you flashed Bluejay.',
+        'Prop blade count (4) is assumed.',
+      ],
+      sources: [['Retailer listing (via search)', 'https://oscarliang.com/best-tiny-whoop/']],
+      keepPorts: true,
+    },
   ];
 
   const ENUM_FILTER =['PT1', 'BIQUAD', 'PT2', 'PT3'];
