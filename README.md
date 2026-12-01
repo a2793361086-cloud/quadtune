@@ -21,6 +21,14 @@ Open <http://localhost:8765> in desktop **Chrome or Edge** (needed for USB).
 - **USB** – read `diff all` from the FC and send the patch with error checking (Web Serial). Nothing is saved until you confirm.
 - **Optional AI review** – Claude double-checks the tune. Only the build description and proposed values are sent, and suggestions are clamped to safe ranges.
 
+## Blackbox analysis
+
+In step 3, load a CSV exported from Betaflight Blackbox Explorer (or made with `blackbox_decode`). QuadTune measures gyro noise, oscillation, propwash after throttle chops, bounceback after flips and motor load, then feeds the results into the tune. Raw `.bbl` files are not read directly yet. Thresholds are heuristics.
+
+## Desktop apps (macOS DMG, Windows installer)
+
+`desktop/` wraps the same web app in Electron with USB support. Builds run on GitHub Actions: push a tag like `v0.2.0` (or run the workflow manually) and the DMG and `.exe` are attached to the release. Builds are unsigned, so macOS needs right-click → Open the first time and Windows shows a SmartScreen "More info → Run anyway" prompt. Local build: `cd desktop && npm install && npm run dist:mac` (or `dist:win`).
+
 ## Tests
 
 `tests/run.js` covers the engine, CLI patcher and setup (`node tests/run.js`).

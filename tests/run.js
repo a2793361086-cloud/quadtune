@@ -1,6 +1,6 @@
 // Run: node tests/run.js
 const path = require('path');
-['boards', 'data', 'cli', 'tune', 'setup'].forEach((f) => require(path.join(__dirname, '..', 'js', f + '.js')));
+['boards', 'data', 'cli', 'blackbox', 'tune', 'setup'].forEach((f) => require(path.join(__dirname, '..', 'js', f + '.js')));
 const assert = require('assert');
 const FPV = globalThis.FPV;
 
@@ -79,4 +79,37 @@ assert(FPV.BOARDS.length > 500, 'board db loaded');
 assert(bad.some((w) => /both/.test(w)), 'conflict detected');
 const patch = FPV.cli.buildPatch(ops.concat(s.ops), { profile: 0 });
 assert(/profile 0\n/.test(patch) && patch.trim().endsWith('save'));
+// --- blackbox analysis (synthetic CSV logs)
+function synthLog({ sigma, sine, satur, chops }) {
+  let seed = 12345; const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+  const gauss = () => (rnd() + rnd() + rnd() + rnd() - 2) * 1.73;
+  const rate = 2000, n = rate * 20;
+  const rows = ['loopIteration, time (us), gyroADC[0], gyroADC[1], gyroADC[2], rcCommand[0], rcCommand[1], rcCommand[3], setpoint[0], setpoint[1], motor[0], motor[1], motor[2], motor[3]'];
+  for (let i = 0; i < n; i++) {
+    const t = i / rate;
+    const g0 = sigma * gauss() + (sine ? sine * Math.sin(2 * Math.PI * 45 * t) : 0);
+    const g1 = sigma * gauss();
+    let thr = 1300; if (chops) thr = (Math.floor(t * 2) % 2 === 0) ? 1700 : 1200;
+    const m = satur ? 2047 : 1200 + Math.round(20 * Math.sin(t));
+    rows.push([i, Math.round(t * 1e6), g0.toFixed(2), g1.toFixed(2), 0, 0, 0, thr, 0, 0, m, m, m, m].join(', '));
+  }
+  return rows.join('\n');
+}
+const bbClean = FPV.blackbox.analyze(synthLog({ sigma: 0.5 }));
+assert(bbClean.ok, 'clean log parses: ' + bbClean.error);
+assert(Math.abs(bbClean.stats.rate - 2000) < 5, 'sample rate detected');
+assert(bbClean.noiseT < 0.7, 'clean log => low noise level, got ' + bbClean.noiseT);
+const bbNoisy = FPV.blackbox.analyze(synthLog({ sigma: 8 }));
+assert(bbNoisy.noiseT > 1.3, 'noisy log => high noise level, got ' + bbNoisy.noiseT);
+assert(!bbClean.symptoms.includes('oscillation'), 'no false oscillation on clean log');
+const bbOsc = FPV.blackbox.analyze(synthLog({ sigma: 0.5, sine: 30 }));
+assert(bbOsc.symptoms.includes('oscillation'), '45 Hz sine => oscillation');
+const bbSat = FPV.blackbox.analyze(synthLog({ sigma: 0.5, satur: true }));
+assert(bbSat.findings.some((f) => /full power/.test(f.text)), 'motor saturation flagged');
+assert(!FPV.blackbox.analyze('H Product:Blackbox flight data recorder by Nicholas Sherlock\n' + 'x'.repeat(300)).ok, 'raw bbl rejected');
+assert(!FPV.blackbox.analyze('a,b,c\n1,2,3\n' + 'x'.repeat(300)).ok, 'bad csv rejected');
+const tn = FPV.computeTune({ ...quad, noiseT: 2 });
+assert(get(tn, 'gyro_lpf1_dyn_min_hz') < get(t, 'gyro_lpf1_dyn_min_hz'), 'measured high noise => lower gyro filter');
+assert(tn.notes.some((x) => /Blackbox/.test(x)));
+
 console.log('All tests passed.');

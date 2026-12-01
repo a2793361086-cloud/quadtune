@@ -1,2 +1,5 @@
 .DS_Store
 .claude/
+desktop/node_modules/
+desktop/dist/
+desktop/app/

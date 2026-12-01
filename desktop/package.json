@@ -1,0 +1,29 @@
+{
+  "name": "quadtune",
+  "productName": "QuadTune",
+  "version": "0.2.0",
+  "description": "Easy Betaflight setup and tuning for FPV beginners",
+  "main": "main.js",
+  "author": "QuadTune contributors",
+  "license": "MIT",
+  "scripts": {
+    "copy-app": "node copy-app.js",
+    "start": "npm run copy-app && electron .",
+    "dist:mac": "npm run copy-app && electron-builder --mac dmg --arm64 --x64 --publish never",
+    "dist:win": "npm run copy-app && electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "world.whyia.quadtune",
+    "productName": "QuadTune",
+    "files": ["main.js", "app/**/*"],
+    "directories": { "output": "dist" },
+    "mac": { "category": "public.app-category.utilities", "target": "dmg", "identity": null },
+    "dmg": { "title": "QuadTune ${version}" },
+    "win": { "target": "nsis" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true }
+  }
+}

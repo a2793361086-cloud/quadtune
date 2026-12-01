@@ -58,7 +58,12 @@
     let score = frameS + motorS + propS + mountS + capS;
     if (sym.has('hot')) score += 1.2;
     if (!rpmOn) score += 2;
-    const t = clamp(score / 3, 0, 2);
+    let t = clamp(score / 3, 0, 2);
+    // A measured noise level from a blackbox log is blended in (50/50) so one odd log can't swing the filters.
+    if (typeof inp.noiseT === 'number' && Number.isFinite(inp.noiseT)) {
+      const est = t; t = clamp((t + inp.noiseT) / 2, 0, 2);
+      notes.push(`Blackbox log measured noise level ${inp.noiseT.toFixed(1)} (build estimate was ${est.toFixed(1)}); filters use the average.`);
+    }
     const noiseLabel = t < 0.7 ? 'Clean' : t < 1.4 ? 'Average' : 'Noisy';
 
     // ---- 2. PID multipliers

@@ -72,6 +72,22 @@
   g('cliFile').addEventListener('change', async (e) => { const f = e.target.files[0]; if (f) { g('cli').value = await f.text(); cliInfo(); } });
   cliInfo();
 
+  // ---------- blackbox
+  let BB = null;
+  g('bbFile').addEventListener('change', async (e) => {
+    BB = null;
+    const f = e.target.files[0];
+    if (!f) { g('bbOut').innerHTML = ''; return; }
+    g('bbOut').innerHTML = '<p class="hint">Analysing…</p>';
+    await new Promise((r) => setTimeout(r, 30));
+    try { BB = FPV.blackbox.analyze(await f.text()); }
+    catch (err) { BB = { ok: false, error: 'Could not analyse this file: ' + err.message }; }
+    if (!BB.ok) { g('bbOut').innerHTML = `<div class="warn">${esc(BB.error)}</div>`; BB = null; return; }
+    const s = BB.stats;
+    g('bbOut').innerHTML = `<div class="kpis"><div class="kpi"><small>Log</small><b>${s.seconds} s @ ${s.rate} Hz</b></div><div class="kpi"><small>HF gyro noise</small><b>${s.hfNoise} °/s</b></div></div>` +
+      `<ul class="hint">${BB.findings.map((x) => `<li>${x.level === 'warn' ? '⚠ ' : ''}${esc(x.text)}</li>`).join('')}</ul>`;
+  });
+
   // ---------- generate
   function readQuad() {
     const v = (id) => g(id).value;
@@ -85,6 +101,10 @@
 
   g('generate').onclick = () => {
     const q = (S.quad = readQuad());
+    if (BB && g('bbUse').checked) {
+      q.symptoms = Array.from(new Set(q.symptoms.concat(BB.symptoms)));
+      q.noiseT = BB.noiseT;
+    }
     S.baseOps = []; S.aiOps = []; S.warnings = []; S.notes = []; S.summary = null;
     if (g('doTune').checked) {
       const r = FPV.computeTune(q);

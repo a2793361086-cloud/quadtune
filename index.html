@@ -96,6 +96,10 @@
   <p class="hint">Plug the FC in by USB, <b>close Betaflight Configurator</b>, then click. Works in desktop Chrome or Edge. Or paste manually:</p>
   <textarea id="cli" rows="14" spellcheck="false" placeholder="# Betaflight / STM32F405 (S405) 4.5.1 ...&#10;set p_roll = 45&#10;..."></textarea>
   <div class="row"><input type="file" id="cliFile" accept=".txt,.cli,.log"> <span id="cliInfo" class="hint"></span></div>
+  <h3>Blackbox log <small>optional – makes the tune data-driven</small></h3>
+  <p class="hint">Fly 30 s+ with blackbox on (2 kHz+ rate, ideally debug mode GYRO_SCALED). In Betaflight Blackbox Explorer open the log, choose <b>Export CSV</b>, and load the CSV here. We measure noise, propwash, bounceback and motor load, then adjust the tune.</p>
+  <div class="row"><input type="file" id="bbFile" accept=".csv,.txt"> <label class="check"><input type="checkbox" id="bbUse" checked> Use findings in the tune</label></div>
+  <div id="bbOut"></div>
   <label>PID profile to tune
     <select id="profile"><option value="0">Profile 1 (index 0)</option><option value="1">Profile 2</option><option value="2">Profile 3</option><option value="3">Profile 4</option></select></label>
   <div class="nav"><button data-go="2">← Back</button><button class="primary" id="generate">Generate tune ✓</button></div>
@@ -155,6 +159,7 @@
 <script src="js/boards.js"></script>
 <script src="js/data.js"></script>
 <script src="js/cli.js"></script>
+<script src="js/blackbox.js"></script>
 <script src="js/tune.js"></script>
 <script src="js/setup.js"></script>
 <script src="js/ai.js"></script>
