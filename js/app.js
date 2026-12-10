@@ -32,7 +32,7 @@
       g('ratesHint').textContent = sug ? `suggested: ${sug.name.split(' (')[0]}` : '';
     }
     [1, 2, 3, 4].forEach((i) => (g('step' + i).hidden = i !== n));
-    $$('#steps button').forEach((b) => b.classList.toggle('on', +b.dataset.go === n));
+    $$('#steps button').forEach((b) => { b.classList.toggle('on', +b.dataset.go === n); b.classList.toggle('done', +b.dataset.go < n); });
     window.scrollTo(0, 0);
   }
   $$('[data-go]').forEach((b) => b.addEventListener('click', () => go(+b.dataset.go)));
