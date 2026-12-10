@@ -111,7 +111,7 @@
   // Which setting names/blocks to write: 4.3-4.5 or 2025.12+ (picked by the user, or read from the pasted CLI).
   const fwScheme = () => {
     const v = g('fwScheme').value;
-    if (v === 'new' || v === 'old') return v;
+    if (v === 'new' || v === 'mid' || v === 'old') return v;
     const p = g('cli').value.trim() ? FPV.cli.parse(g('cli').value) : null;
     return FPV.firmwareScheme(p && p.version) || 'old';
   };
@@ -142,7 +142,7 @@
       S.warnings.push(...r.warnings); S.notes.push(...r.notes); S.summary = r.summary;
     }
     if (g('doSetup').checked) {
-      const s = FPV.buildSetup({ board: board(), assignments: assignments(), clearUnassigned: g('clearUnassigned').checked, hv: q.hv, arm: g('armSw').checked, angle: g('angleSw').checked, turtle: g('turtleSw').checked, beeper: g('beeperSw').checked, gpsRescue: g('gpsRescue').checked, propSize: q.propSize });
+      const s = FPV.buildSetup({ board: board(), assignments: assignments(), clearUnassigned: g('clearUnassigned').checked, hv: q.hv, arm: g('armSw').checked, angle: g('angleSw').checked, turtle: g('turtleSw').checked, beeper: g('beeperSw').checked, gpsRescue: g('gpsRescue').checked, propSize: q.propSize, fwVersion: g('cli').value.trim() ? FPV.cli.parse(g('cli').value).version : null });
       s.ops.forEach((o) => { if (!(o.t === 'set' && S.baseOps.some((b) => b.t === 'set' && b.name === o.name))) S.baseOps.push(o); });
       S.warnings.push(...s.warnings);
     }
@@ -196,8 +196,8 @@
     if (!hasCli && ops.some((o) => o.t === 'aux')) extra.push('No CLI pasted: if your flight controller already has an arm or angle switch, this patch adds a second one. Paste `diff all` (or read it over USB) first to avoid that.');
     if (ops.some((o) => o.t === 'set' && FPV.scopeOf(o.name) === 'profile')) extra.push(`After saving, the quad starts on PID profile ${profile + 1}${ops.some((o) => o.profile !== undefined) ? ' (Balanced). The Smooth and Sharp variants are in the other two profiles.' : '.'}`);
     const detected = hasCli ? FPV.cli.parse(g('cli').value).version : null;
-    if (g('fwScheme').value === 'auto' && !detected) extra.push('Using Betaflight 4.3 – 4.5 setting names. If your firmware is 2025.12 or newer, choose that under "Betaflight version" in step 3 and generate again.');
-    if (scheme === 'new') extra.push('Using Betaflight 2025.12+ names: D gain is d_roll/d_pitch (base) with d_max_* as the maximum, and battery settings go in the battery_profile block.');
+    if (g('fwScheme').value === 'auto' && !detected) extra.push('Using Betaflight 4.3 – 4.5 setting names. If your firmware is 2025.12 or newer, choose its version under "Betaflight version" in step 3 and generate again.');
+    if (scheme !== 'old') extra.push('Using Betaflight 2025.12+ names: D gain is d_roll/d_pitch (base) with d_max_* as the maximum.' + (scheme === 'new' ? ' Battery settings go in the battery_profile block (2026.6+).' : ''));
     const allNotes = S.notes.concat(extra);
     const notes = allNotes.length ? `<ul class="hint">${allNotes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : '';
     g('summary').innerHTML = `<div class="kpis">${k.join('')}</div>${warn}${notes}`;

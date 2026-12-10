@@ -11,7 +11,7 @@ var src = read(base + '/tests/run.js')
   .replace("const assert = require('assert');", '')
   .replace('const FPV = globalThis.FPV;', '');
 var assert = function (c, m) { if (!c) throw new Error('FAIL: ' + (m || '')); };
-assert.strictEqual = function (a, b) { if (a !== b) throw new Error('FAIL: ' + a + ' !== ' + b); };
+assert.strictEqual = function (a, b, m) { if (a !== b) throw new Error('FAIL: ' + a + ' !== ' + b + (m ? ' (' + m + ')' : '')); };
 assert.notStrictEqual = function (a, b) { if (a === b) throw new Error('FAIL: notStrictEqual ' + a); };
 var out = '';
 var console_log = function (x) { out = x; };

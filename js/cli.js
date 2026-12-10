@@ -10,17 +10,25 @@
   // Betaflight 2025.12+ moved these into a "battery_profile" block (older firmware keeps them global).
   const BATTERY_KEY = /^(?:bat_capacity|vbat_(?:max|full|min|warning)_cell_voltage|cbat_alert_percent|force_battery_cell_count|battery_profile_name)$/;
   const HEADER = { profile: 'profile', rateprofile: 'rateprofile', batteryprofile: 'battery_profile' };
-  let newFirmware = false;
+  let batteryBlock = false;
 
-  // 'new' = Betaflight 2025.12 or newer, anything else = 4.3 – 4.5 naming.
-  FPV.setFirmware = (scheme) => { newFirmware = scheme === 'new'; };
-  FPV.firmwareScheme = (version) => (version && parseInt(version, 10) >= 2025 ? 'new' : version ? 'old' : null);
+  // Three firmware generations (checked against the release tags' settings tables):
+  //   'old' = 4.3 – 4.5: d_min_*, global battery settings
+  //   'mid' = 2025.12.x: D renamed (d_* base, d_max_* max), battery settings still global
+  //   'new' = 2026.6 and later: D renamed, battery settings live in a battery_profile block
+  FPV.setFirmware = (scheme) => { batteryBlock = scheme === 'new'; };
+  FPV.firmwareScheme = (version) => {
+    if (!version) return null;
+    const [maj, min] = String(version).split('.').map(Number);
+    if (maj > 2026 || (maj === 2026 && min >= 6)) return 'new';
+    return maj >= 2025 ? 'mid' : 'old';
+  };
 
-  FPV.scopeOf = (name) => (RATE_KEY.test(name) ? 'rateprofile' : newFirmware && BATTERY_KEY.test(name) ? 'batteryprofile' : PROFILE_KEY.test(name) ? 'profile' : 'master');
+  FPV.scopeOf = (name) => (RATE_KEY.test(name) ? 'rateprofile' : batteryBlock && BATTERY_KEY.test(name) ? 'batteryprofile' : PROFILE_KEY.test(name) ? 'profile' : 'master');
 
-  // Newer firmware renamed the D settings (old "D max" is now d_max_*, old "D min" is plain d_*) and bat_capacity.
+  // Firmware 2025.12+ renamed the D settings: the old "D max" (d_roll) is now d_max_roll, the old "D min" (d_min_roll) is d_roll.
   FPV.adaptOps = function (ops, scheme) {
-    if (scheme !== 'new') return ops;
+    if (scheme !== 'mid' && scheme !== 'new') return ops;
     const map = { d_roll: 'd_max_roll', d_pitch: 'd_max_pitch', d_min_roll: 'd_roll', d_min_pitch: 'd_pitch' };
     return ops.map((o) => (o.t === 'set' && map[o.name.toLowerCase()] ? Object.assign({}, o, { name: map[o.name.toLowerCase()] }) : o));
   };

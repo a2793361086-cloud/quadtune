@@ -294,7 +294,7 @@ assert(variants.every((o) => FPV.scopeOf(o.name) === 'profile'), 'variants only 
 assert(FPV.profileVariants({ ...quad, symptoms: [] }, 2).some((o) => o.profile === 0) && FPV.profileVariants({ ...quad, symptoms: [] }, 2).some((o) => o.profile === 1), 'variants avoid the chosen profile');
 
 // --- Betaflight 2025.12+ naming and battery_profile block (checked against the firmware's settings table)
-assert.strictEqual(FPV.firmwareScheme('2025.12.0'), 'new'); assert.strictEqual(FPV.firmwareScheme('4.5.1'), 'old'); assert.strictEqual(FPV.firmwareScheme(null), null);
+assert.strictEqual(FPV.firmwareScheme('2025.12.1'), 'mid'); assert.strictEqual(FPV.firmwareScheme('2026.6.2'), 'new'); assert.strictEqual(FPV.firmwareScheme('2026.12.2'), 'new'); assert.strictEqual(FPV.firmwareScheme('4.5.1'), 'old'); assert.strictEqual(FPV.firmwareScheme('4.3.2'), 'old'); assert.strictEqual(FPV.firmwareScheme(null), null);
 assert.strictEqual(FPV.scopeOf('vbat_max_cell_voltage'), 'master', '4.x keeps vbat settings global');
 FPV.setFirmware('new');
 assert.strictEqual(FPV.scopeOf('bat_capacity'), 'batteryprofile'); assert.strictEqual(FPV.scopeOf('vbat_max_cell_voltage'), 'batteryprofile');
@@ -305,31 +305,37 @@ assert(!newOps.some((o) => ['d_min_roll', 'd_min_pitch', 'battery_capacity'].inc
 assert(nv('d_max_roll') >= nv('d_roll') && nv('d_max_pitch') >= nv('d_pitch'), 'D max (d_max_*) is at least the base D (d_*)');
 assert.strictEqual(newOps.filter((o) => o.name === 'd_roll').length, 1, 'no duplicate d_roll after renaming');
 assert.strictEqual(FPV.adaptOps([{ t: 'set', name: 'd_roll', value: '40' }], 'old')[0].name, 'd_roll', 'old firmware untouched');
-const newDump = ['# Betaflight / STM32G473 (S473) 2025.12.0', 'set motor_pwm_protocol = DSHOT300', '', 'profile 0', 'set d_roll = 30', 'set d_max_roll = 40', '', '# restore original profile selection', 'profile 0', '', 'battery_profile 0', 'set bat_capacity = 450', 'set vbat_max_cell_voltage = 420', '', '# restore original battery_profile selection', 'battery_profile 0', '', 'save'].join('\n');
+const newDump = ['# Betaflight / STM32G473 (S473) 2026.6.2', 'set motor_pwm_protocol = DSHOT300', '', 'profile 0', 'set d_roll = 30', 'set d_max_roll = 40', '', '# restore original profile selection', 'profile 0', '', 'battery_profile 0', 'set bat_capacity = 450', 'set vbat_max_cell_voltage = 420', '', '# restore original battery_profile selection', 'battery_profile 0', '', 'save'].join('\n');
 const nb = FPV.cli.applyOps(newDump, [{ t: 'set', name: 'bat_capacity', value: '500', why: 'x' }, { t: 'set', name: 'vbat_max_cell_voltage', value: '435', why: 'x' }], { profile: 0 });
 assert(/set bat_capacity = 500/.test(nb.text) && (nb.text.match(/set bat_capacity/g) || []).length === 1, 'bat_capacity edited inside its battery_profile block');
 assert(/set vbat_max_cell_voltage = 435/.test(nb.text) && (nb.text.match(/set vbat_max_cell_voltage/g) || []).length === 1, 'vbat edited in place, not duplicated as a global');
 assert(/battery_profile 0\nset bat_capacity = 500/.test(FPV.cli.buildPatch([{ t: 'set', name: 'bat_capacity', value: '500' }], {})), 'patch writes a battery_profile block');
+FPV.setFirmware('mid');
+assert.strictEqual(FPV.scopeOf('bat_capacity'), 'master', '2025.12 still keeps battery settings global');
+assert.strictEqual(FPV.adaptOps([{ t: 'set', name: 'd_min_roll', value: '30' }, { t: 'set', name: 'd_roll', value: '40' }], 'mid').map((o) => o.name).join(), 'd_roll,d_max_roll', 'mid renames D settings');
 FPV.setFirmware('old');
 assert.strictEqual(FPV.scopeOf('vbat_max_cell_voltage'), 'master');
 
 // --- every setting the app can emit exists in the real firmware (old and new naming)
-const emitted = (scheme) => {
+const emitted = (scheme, fwVersion) => {
   FPV.setFirmware(scheme);
   const ops = [];
   FPV.PRESETS.forEach((p) => { FPV.computeTune({ ...p.fields, symptoms: ['hot', 'propwash', 'bounceback', 'oscillation', 'sluggish', 'twitchy'] }).changes.forEach((c) => ops.push({ t: 'set', name: c.name })); });
   FPV.computeTune({ ...quad, capacity: 500, symptoms: [] }).changes.forEach((c) => ops.push({ t: 'set', name: c.name }));
   FPV.RATE_PRESETS.forEach((r) => FPV.ratesOps(r.id).forEach((o) => ops.push(o)));
   FPV.profileVariants({ ...quad, symptoms: [] }, 0).forEach((o) => ops.push(o));
-  FPV.DEVICES.forEach((d) => FPV.buildSetup({ board: { uarts: [1, 2, 3, 4, 5, 6] }, assignments: [{ device: d.id, uart: 1 }], clearUnassigned: true, hv: true, arm: true, angle: true, turtle: true, beeper: true, gpsRescue: true, propSize: 5 }).ops.forEach((o) => ops.push(o)));
+  FPV.DEVICES.forEach((d) => FPV.buildSetup({ board: { uarts: [1, 2, 3, 4, 5, 6] }, assignments: [{ device: d.id, uart: 1 }], clearUnassigned: true, hv: true, arm: true, angle: true, turtle: true, beeper: true, gpsRescue: true, propSize: 5, fwVersion }).ops.forEach((o) => ops.push(o)));
   const names = new Set(FPV.adaptOps(ops, scheme).filter((o) => o.t === 'set').map((o) => o.name));
   FPV.setFirmware('old');
   return names;
 };
-[['old', '4.5'], ['new', '2025.12']].forEach(([scheme, key]) => {
-  const valid = new Set(globalThis.FW_NAMES[key]);
-  const bad = [...emitted(scheme)].filter((n) => !valid.has(n));
-  assert.strictEqual(bad.length, 0, `names not in Betaflight ${key}: ${bad.join(', ')}`);
+[['old', ['4.3', '4.4', '4.5']], ['mid', ['2025.12']], ['new', ['2026.6', '2026.12']]].forEach(([scheme, keys]) => {
+  keys.forEach((key) => {
+    const names = [...emitted(scheme, key === '4.3' ? '4.3.2' : undefined)]; // 4.3 names the GPS rescue height differently
+    const valid = new Set(globalThis.FW_NAMES[key]);
+    const bad = names.filter((n) => !valid.has(n));
+    assert.strictEqual(bad.length, 0, `names not in Betaflight ${key}: ${bad.join(', ')}`);
+  });
 });
 // the AI whitelist only allows real settings too (old naming)
 Object.keys(FPV.RANGES).forEach((n) => assert(globalThis.FW_NAMES['4.5'].includes(n), 'RANGES name exists in 4.5: ' + n));
@@ -354,6 +360,9 @@ assert(FPV.flightTime({ ...quad, capacity: 1300, style: 'race' }) < FPV.flightTi
 const gpsOn = FPV.buildSetup({ board: { uarts: [1, 2, 3, 4] }, assignments: [{ device: 'gps', uart: 3 }], gpsRescue: true, propSize: 5 });
 assert(gpsOn.ops.some((o) => o.name === 'failsafe_procedure' && o.value === 'GPS-RESCUE') && gpsOn.warnings.some((w) => /GPS Rescue is on/.test(w)), 'GPS rescue set up');
 assert(!FPV.buildSetup({ board: { uarts: [1, 2, 3, 4] }, assignments: [], gpsRescue: true }).ops.some((o) => o.name === 'failsafe_procedure'), 'no GPS => no rescue');
+const gps43 = FPV.buildSetup({ board: { uarts: [1, 2, 3, 4] }, assignments: [{ device: 'gps', uart: 3 }], gpsRescue: true, fwVersion: '4.3.2' }).ops.map((o) => o.name);
+assert(gps43.includes('gps_rescue_initial_alt') && !gps43.includes('gps_rescue_return_alt'), '4.3 uses gps_rescue_initial_alt');
+assert(gpsOn.ops.some((o) => o.name === 'gps_rescue_return_alt'), '4.4+ uses gps_rescue_return_alt');
 assert(!FPV.buildSetup({ board: { uarts: [1, 2, 3, 4] }, assignments: [{ device: 'gps', uart: 3 }] }).ops.some((o) => o.name === 'failsafe_procedure'), 'rescue is opt-in');
 
 console.log('All tests passed.');

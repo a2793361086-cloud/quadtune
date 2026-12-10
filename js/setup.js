@@ -49,7 +49,9 @@
       ops.push({ t: 'set', name: 'failsafe_procedure', value: 'GPS-RESCUE', why: 'If the radio link is lost the quad climbs and flies back to where it armed' });
       ops.push({ t: 'set', name: 'gps_rescue_min_sats', value: 8, why: 'Needs 8 satellites before the rescue is trusted' });
       ops.push({ t: 'set', name: 'gps_rescue_alt_mode', value: 'MAX_ALT', why: 'Climbs to the highest point of the flight (or the return height) before heading home' });
-      ops.push({ t: 'set', name: 'gps_rescue_return_alt', value: 40, why: 'Return height in metres. Must clear the trees and buildings around where you fly' });
+      // 4.3 calls the return height gps_rescue_initial_alt; 4.4 and newer call it gps_rescue_return_alt
+      const v43 = o.fwVersion && /^4\.3\./.test(o.fwVersion);
+      ops.push({ t: 'set', name: v43 ? 'gps_rescue_initial_alt' : 'gps_rescue_return_alt', value: 40, why: 'Return height in metres. Must clear the trees and buildings around where you fly' });
       ops.push({ t: 'set', name: 'gps_rescue_ground_speed', value: small ? 600 : 900, why: 'Return speed in cm/s' });
       warnings.push('GPS Rescue is on: the quad will not arm until the GPS has a fix (it needs a view of the sky), and the return height is 40 m. Check that is above nearby obstacles, and test rescue low and in an open field first.');
     }

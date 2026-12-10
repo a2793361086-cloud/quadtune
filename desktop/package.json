@@ -1,7 +1,7 @@
 {
   "name": "quadtune",
   "productName": "QuadTune",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Easy Betaflight setup and tuning for FPV beginners",
   "main": "main.js",
   "author": "QuadTune contributors",
@@ -20,6 +20,7 @@
     "appId": "world.whyia.quadtune",
     "productName": "QuadTune",
     "files": ["main.js", "app/**/*"],
+    "afterPack": "afterpack.js",
     "directories": { "output": "dist" },
     "mac": { "category": "public.app-category.utilities", "target": "dmg", "identity": null },
     "dmg": { "title": "QuadTune ${version}" },
