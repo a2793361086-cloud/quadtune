@@ -133,6 +133,7 @@
     }
     if (g('rates').value) S.baseOps.push(...FPV.ratesOps(g('rates').value));
     if (g('multiProfile').checked && g('doTune').checked) S.baseOps.push(...FPV.profileVariants(q, +g('profile').value));
+    saveHist(q);
     S.setupOn = g('doSetup').checked; S.angleOn = g('angleSw').checked;
     if (q.capacity > 0 && !S.baseOps.some((o) => o.name === 'battery_capacity'))
       S.baseOps.push({ t: 'set', name: 'battery_capacity', value: Math.round(q.capacity), why: 'Lets the OSD show mAh used and a battery gauge' });
@@ -234,6 +235,35 @@
     const m = location.hash.match(/^#q=(.+)$/);
     if (m) applyShare(JSON.parse(atob(decodeURIComponent(m[1]))));
   } catch (e) { /* bad link: ignore */ }
+
+  // ---------- print sheet + recent setups (localStorage is optional: every call is guarded)
+  g('printSheet').onclick = () => window.print();
+  let wasTab = null;
+  window.addEventListener('beforeprint', () => {
+    wasTab = $$('.tabs button.on')[0];
+    ['changes', 'patch', 'full', 'check'].forEach((t) => (g('tab-' + t).hidden = t === 'full' && g('fullTab').hidden));
+    g('patchOut').rows = Math.min(60, g('patchOut').value.split('\n').length + 1);
+  });
+  window.addEventListener('afterprint', () => { if (wasTab) wasTab.click(); });
+  const HKEY = 'quadtune.history.v1';
+  const readHist = () => { try { return JSON.parse(localStorage.getItem(HKEY) || '[]'); } catch (e) { return []; } };
+  const drawHist = () => {
+    const h = readHist();
+    g('histWrap').hidden = !h.length;
+    g('history').innerHTML = '<option value="">Pick one to fill the form…</option>' + h.map((x, i) => `<option value="${i}">${esc(x.label)} · ${esc(new Date(x.t).toLocaleDateString())}</option>`).join('');
+  };
+  function saveHist(q) {
+    try {
+      const p = FPV.PRESETS.find((x) => x.id === g('preset').value);
+      const label = p ? p.name : `${q.propSize}" ${q.cells}S${q.auw ? ' ' + q.auw + ' g' : ''} ${q.style}`;
+      const h = readHist().filter((x) => x.label !== label);
+      h.unshift({ t: Date.now(), label, state: collectShare() });
+      localStorage.setItem(HKEY, JSON.stringify(h.slice(0, 8)));
+    } catch (e) { /* storage unavailable: skip */ }
+    drawHist();
+  }
+  g('history').onchange = () => { const x = readHist()[+g('history').value]; if (x) { applyShare(x.state); drawRates(); } };
+  drawHist();
 
   // ---------- offline / installable
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});

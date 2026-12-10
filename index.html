@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>QuadTune – Easy Betaflight Tuning</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="print.css" media="print">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#14171c">
@@ -32,6 +33,8 @@
   <label class="wide">Bought it ready-to-fly (BNF / PNP)? Start from your model:
     <select id="preset"><option value="">Custom build – I'll enter everything</option></select></label>
   <div id="presetInfo" class="warn" hidden></div>
+  <label class="wide" id="histWrap" hidden>Recent setups on this computer
+    <select id="history"><option value="">Pick one to fill the form…</option></select></label>
   <div class="grid">
     <label>Prop size<select id="propSize"></select></label>
     <label>Prop blades<select id="blades"><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option></select></label>
@@ -163,7 +166,7 @@
     </div>
     <div id="aiOut" class="hint"></div>
   </div>
-  <div class="row"><button id="shareLink">🔗 Copy a link to this quad setup</button><span id="shareInfo" class="hint"></span></div>
+  <div class="row"><button id="shareLink">🔗 Copy a link to this quad setup</button><button id="printSheet">🖨 Print / save as PDF</button><span id="shareInfo" class="hint"></span></div>
   <div class="nav"><button data-go="3">← Back</button><span></span></div>
 </section>
 </main>

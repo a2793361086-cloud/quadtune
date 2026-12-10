@@ -17,6 +17,10 @@ Open <http://localhost:8765> in desktop **Chrome or Edge** (needed for USB).
 - **Tune engine** – PIDs, feedforward, gyro/D-term filters, dynamic notch and RPM filter from prop size, cells, weight, KV, build quality, flying style and symptoms (hot motors, propwash…).
 - **BNF presets** – 14 ready-to-fly quads: Baby Ape Pro V3, Meteor75 Pro, Meteor65 Pro, Air65 II (Freestyle/Racing), Air75 II, Beta75 Pro, Beta85 Pro 2, Meteor85, Tinyhawk II, Mobula8, Cinelog25 V2, Cinelog35 V2, Nazgul Evoque F5 (`FPV.PRESETS` in `js/data.js`). Presets tune only; they don't touch ports. Specs come from retailer/review pages and each preset lists what to double-check.
 - **Stick rates** – pick a rates preset (beginner, whoop, cinematic, freestyle, racing); written into the `rateprofile` block, in place in your CLI.
+- **Switches** – ARM, ANGLE, optional Turtle mode and Beeper. Existing modes in your CLI are never duplicated (Betaflight ORs duplicate ranges), and empty `dump` placeholders are reused.
+- **Smooth / Sharp profiles** – optionally fill the other two PID profiles with gentler and crisper variants of your tune. The profile you tuned is the one selected at `save`.
+- **Rate curve** – live chart of the chosen stick rates, using the firmware's Actual-rates maths.
+- **Print / save as PDF** and **recent setups** (kept in this browser only).
 - **Pre-flight checklist** – personalised bench / first-flight / after-flight checklist in the result.
 - **Share links** – copy a link that restores your quad answers (never your CLI or API key).
 - **Offline / installable** – PWA with a service worker when served over http(s).

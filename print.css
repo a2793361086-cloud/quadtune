@@ -1,0 +1,7 @@
+/* Print / save-as-PDF sheet: light, only the result page, every tab visible. */
+:root { --bg: #fff; --card: #fff; --fg: #111; --mute: #555; --line: #bbb; --acc: #c24a00; --shadow: none; }
+body { background: #fff !important; color: #111; }
+header nav, .pills, .nav, .tabs, #usbWrite, .ai, #step1, #step2, #step3, footer, .row button, #shareInfo, .experimental, header p { display: none !important; }
+#step4 { display: block !important; box-shadow: none; border: 0; padding: 0; }
+textarea { border: 0; font-size: 10px; height: auto; overflow: visible; }
+tr, li { break-inside: avoid; }
