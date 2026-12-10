@@ -35,7 +35,7 @@ In step 3, load a `.bbl` log or a CSV exported from Betaflight Blackbox Explorer
 
 ## Download (macOS DMG, Windows installer)
 
-Get the latest from the [Releases page](https://github.com/a2793361086-cloud/quadtune/releases/latest): `QuadTune.Setup.<version>.exe` for Windows and `QuadTune-<version>-arm64.dmg` for Apple Silicon Macs. Builds are unsigned, so macOS needs right-click → Open the first time and Windows shows a SmartScreen "More info → Run anyway" prompt. There is no Intel Mac build yet.
+Get the latest from the [Releases page](https://github.com/a2793361086-cloud/quadtune/releases/latest): `QuadTune.Setup.<version>.exe` for Windows and `QuadTune-<version>-arm64.dmg` for Apple Silicon Macs (M1 and newer) or `QuadTune-<version>.dmg` for Intel Macs. Builds are unsigned, so macOS needs right-click → Open the first time and Windows shows a SmartScreen "More info → Run anyway" prompt.
 
 `desktop/` wraps the same web app in Electron with USB support. The Windows installer is built by GitHub Actions when a `v*` tag is pushed. GitHub currently cancels the macOS job before it gets a runner (an account/billing restriction, not a workflow bug), so the Mac DMG is built locally and attached to the release: `cd desktop && npm install && npm run dist:mac` (arm64 + x64), then `gh release upload <tag> dist/*.dmg`.
 

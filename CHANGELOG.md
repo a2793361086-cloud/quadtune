@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1
+- **Bug fix:** the battery capacity setting was written as `battery_capacity`, which is not a Betaflight setting in any version (it is `bat_capacity`), so the FC rejected that line. Fixed.
+- **Betaflight 2025.12+ support:** newer firmware renamed the D settings (`d_roll` is the base D, `d_max_roll` the maximum, no more `d_min_roll`) and moved battery settings into a `battery_profile` block. QuadTune now detects the version from your CLI (or you pick it in step 3) and writes the right names and blocks.
+- **Regression guard:** tests check every setting the app can emit against the real firmware's settings table for 4.5.1 and the newest firmware (`tests/firmware-names.js`).
+- Intel Mac DMG added to releases.
+
 ## 0.4.0
 - Mode switches are matched by Betaflight mode id: an existing ARM/ANGLE/etc. in your CLI is left alone instead of duplicated; free slots are reused. Added Turtle (35) and Beeper (13) options.
 - The PID/rate profile selected at `save` is now the one you tuned, in both the Patch and Full CLI outputs (`diff all` ends with "restore original profile selection" lines, which are rewritten).

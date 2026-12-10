@@ -290,7 +290,7 @@
     dterm_lpf1_type: { enum: ENUM_FILTER }, dterm_lpf2_type: { enum: ENUM_FILTER },
     dyn_notch_count: R(0, 5), dyn_notch_q: R(50, 600), dyn_notch_min_hz: R(60, 250), dyn_notch_max_hz: R(300, 1000),
     vbat_sag_compensation: R(0, 150),
-    battery_capacity: R(0, 20000, { lock: true }),
+    bat_capacity: R(0, 20000, { lock: true }),
     // structural – set by the engine only, never by AI
     rpm_filter_harmonics: R(0, 3, { lock: true }), motor_poles: R(4, 36, { lock: true }),
     dshot_bidir: { enum: ['ON', 'OFF'], lock: true },

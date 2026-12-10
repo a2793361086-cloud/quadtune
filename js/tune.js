@@ -105,7 +105,7 @@
     add('f_roll', F('fR'), 'Feedforward = snappier stick response'); add('f_pitch', F('fP'), 'Feedforward = snappier stick response');
     add('d_max_gain', rnd(st.gain * (t > 1 ? 0.8 : 1)), 'How eagerly D Max kicks in');
     add('d_max_advance', st.adv, 'D Max stick-movement anticipation');
-    if (inp.capacity > 0) add('battery_capacity', Math.round(inp.capacity), 'Lets the OSD show mAh used and a battery gauge');
+    if (inp.capacity > 0) add('bat_capacity', Math.round(inp.capacity), 'Lets the OSD show mAh used and a battery gauge');
     add('vbat_sag_compensation', 100, 'Keeps the quad feeling the same as the battery drains');
 
     // ---- 3. Filters

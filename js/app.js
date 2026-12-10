@@ -102,6 +102,14 @@
       `<ul class="hint">${BB.findings.map((x) => `<li>${x.level === 'warn' ? '⚠ ' : ''}${esc(x.text)}</li>`).join('')}</ul>`;
   });
 
+  // Which setting names/blocks to write: 4.3-4.5 or 2025.12+ (picked by the user, or read from the pasted CLI).
+  const fwScheme = () => {
+    const v = g('fwScheme').value;
+    if (v === 'new' || v === 'old') return v;
+    const p = g('cli').value.trim() ? FPV.cli.parse(g('cli').value) : null;
+    return FPV.firmwareScheme(p && p.version) || 'old';
+  };
+
   // ---------- generate
   function readQuad() {
     const v = (id) => g(id).value;
@@ -115,6 +123,7 @@
 
   g('generate').onclick = () => {
     const q = (S.quad = readQuad());
+    FPV.setFirmware(fwScheme());
     q.symptoms = Array.from(new Set(q.symptoms.concat(FPV.symptomsFromText(g('userNote').value))));
     if (BB && g('bbUse').checked) {
       q.symptoms = Array.from(new Set(q.symptoms.concat(BB.symptoms)));
@@ -135,8 +144,8 @@
     if (g('multiProfile').checked && g('doTune').checked) S.baseOps.push(...FPV.profileVariants(q, +g('profile').value));
     saveHist(q);
     S.setupOn = g('doSetup').checked; S.angleOn = g('angleSw').checked;
-    if (q.capacity > 0 && !S.baseOps.some((o) => o.name === 'battery_capacity'))
-      S.baseOps.push({ t: 'set', name: 'battery_capacity', value: Math.round(q.capacity), why: 'Lets the OSD show mAh used and a battery gauge' });
+    if (q.capacity > 0 && !S.baseOps.some((o) => o.name === 'bat_capacity'))
+      S.baseOps.push({ t: 'set', name: 'bat_capacity', value: Math.round(q.capacity), why: 'Lets the OSD show mAh used and a battery gauge' });
     if (g('cli').value.trim()) {
       const p = FPV.cli.parse(g('cli').value);
       const sb = board();
@@ -157,7 +166,9 @@
   };
 
   function render() {
-    const ops = allOps();
+    const scheme = fwScheme();
+    FPV.setFirmware(scheme);
+    const ops = FPV.adaptOps(allOps(), scheme);
     const profile = +g('profile').value;
     const hasCli = !!g('cli').value.trim();
     let changes, full = '';
@@ -176,6 +187,9 @@
     const extra = cliNotes.slice();
     if (!hasCli && ops.some((o) => o.t === 'aux')) extra.push('No CLI pasted: if your flight controller already has an arm or angle switch, this patch adds a second one. Paste `diff all` (or read it over USB) first to avoid that.');
     if (ops.some((o) => o.t === 'set' && FPV.scopeOf(o.name) === 'profile')) extra.push(`After saving, the quad starts on PID profile ${profile + 1}${ops.some((o) => o.profile !== undefined) ? ' (Balanced). The Smooth and Sharp variants are in the other two profiles.' : '.'}`);
+    const detected = hasCli ? FPV.cli.parse(g('cli').value).version : null;
+    if (g('fwScheme').value === 'auto' && !detected) extra.push('Using Betaflight 4.3 – 4.5 setting names. If your firmware is 2025.12 or newer, choose that under "Betaflight version" in step 3 and generate again.');
+    if (scheme === 'new') extra.push('Using Betaflight 2025.12+ names: D gain is d_roll/d_pitch (base) with d_max_* as the maximum, and battery settings go in the battery_profile block.');
     const allNotes = S.notes.concat(extra);
     const notes = allNotes.length ? `<ul class="hint">${allNotes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : '';
     g('summary').innerHTML = `<div class="kpis">${k.join('')}</div>${warn}${notes}`;

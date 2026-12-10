@@ -2,6 +2,7 @@
 const path = require('path');
 ['boards', 'data', 'cli', 'bbl', 'blackbox', 'tune', 'setup', 'extras'].forEach((f) => require(path.join(__dirname, '..', 'js', f + '.js')));
 const assert = require('assert');
+require(path.join(__dirname, 'firmware-names.js'));
 const FPV = globalThis.FPV;
 
 const quad = { propSize: 5, blades: 3, cells: 6, hv: false, auw: 600, kv: 1750, poles: 14, frame: 'rigid', motors: 'new', props: 'good', mount: 'soft', cap: 'yes', bidir: 'yes', style: 'freestyle', skill: 'experienced', symptoms: [] };
@@ -23,8 +24,8 @@ const whoop = FPV.computeTune({ ...quad, propSize: 1.6, cells: 1, auw: 35, kv: 2
 assert(get(whoop, 'gyro_lpf1_dyn_min_hz') > get(t, 'gyro_lpf1_dyn_min_hz'), 'small props => higher filter freq');
 assert(get(FPV.computeTune({ ...quad, symptoms: ['hot'] }), 'd_min_roll') < get(t, 'd_min_roll'), 'hot motors => less D');
 
-assert.strictEqual(get(FPV.computeTune({ ...quad, capacity: 500 }), 'battery_capacity'), 500);
-assert(!FPV.computeTune(quad).changes.some((c) => c.name === 'battery_capacity'), 'no capacity => no setting');
+assert.strictEqual(get(FPV.computeTune({ ...quad, capacity: 500 }), 'bat_capacity'), 500);
+assert(!FPV.computeTune(quad).changes.some((c) => c.name === 'bat_capacity'), 'no capacity => no setting');
 // --- AI guard rails
 assert.strictEqual(FPV.clampSetting('p_roll', 9999), 200);
 assert.strictEqual(FPV.clampSetting('rm_rf', 1), null);
@@ -291,5 +292,46 @@ assert(vs('p_roll', 1) < vs('p_roll', 2), 'smooth profile has lower P than sharp
 assert(variants.every((o) => o.profile === undefined || [1, 2].includes(o.profile)), 'only the other two profiles are written');
 assert(variants.every((o) => FPV.scopeOf(o.name) === 'profile'), 'variants only touch profile-scoped settings');
 assert(FPV.profileVariants({ ...quad, symptoms: [] }, 2).some((o) => o.profile === 0) && FPV.profileVariants({ ...quad, symptoms: [] }, 2).some((o) => o.profile === 1), 'variants avoid the chosen profile');
+
+// --- Betaflight 2025.12+ naming and battery_profile block (checked against the firmware's settings table)
+assert.strictEqual(FPV.firmwareScheme('2025.12.0'), 'new'); assert.strictEqual(FPV.firmwareScheme('4.5.1'), 'old'); assert.strictEqual(FPV.firmwareScheme(null), null);
+assert.strictEqual(FPV.scopeOf('vbat_max_cell_voltage'), 'master', '4.x keeps vbat settings global');
+FPV.setFirmware('new');
+assert.strictEqual(FPV.scopeOf('bat_capacity'), 'batteryprofile'); assert.strictEqual(FPV.scopeOf('vbat_max_cell_voltage'), 'batteryprofile');
+assert.strictEqual(FPV.scopeOf('d_max_roll'), 'profile'); assert.strictEqual(FPV.scopeOf('d_roll'), 'profile');
+const newOps = FPV.adaptOps(FPV.computeTune({ ...quad, capacity: 500, symptoms: [] }).changes.map((c) => ({ t: 'set', name: c.name, value: c.value })).concat([{ t: 'set', name: 'bat_capacity', value: 500 }]), 'new');
+const nv = (n) => Number(newOps.find((o) => o.name === n).value);
+assert(!newOps.some((o) => ['d_min_roll', 'd_min_pitch', 'battery_capacity'].includes(o.name)), 'old names are gone');
+assert(nv('d_max_roll') >= nv('d_roll') && nv('d_max_pitch') >= nv('d_pitch'), 'D max (d_max_*) is at least the base D (d_*)');
+assert.strictEqual(newOps.filter((o) => o.name === 'd_roll').length, 1, 'no duplicate d_roll after renaming');
+assert.strictEqual(FPV.adaptOps([{ t: 'set', name: 'd_roll', value: '40' }], 'old')[0].name, 'd_roll', 'old firmware untouched');
+const newDump = ['# Betaflight / STM32G473 (S473) 2025.12.0', 'set motor_pwm_protocol = DSHOT300', '', 'profile 0', 'set d_roll = 30', 'set d_max_roll = 40', '', '# restore original profile selection', 'profile 0', '', 'battery_profile 0', 'set bat_capacity = 450', 'set vbat_max_cell_voltage = 420', '', '# restore original battery_profile selection', 'battery_profile 0', '', 'save'].join('\n');
+const nb = FPV.cli.applyOps(newDump, [{ t: 'set', name: 'bat_capacity', value: '500', why: 'x' }, { t: 'set', name: 'vbat_max_cell_voltage', value: '435', why: 'x' }], { profile: 0 });
+assert(/set bat_capacity = 500/.test(nb.text) && (nb.text.match(/set bat_capacity/g) || []).length === 1, 'bat_capacity edited inside its battery_profile block');
+assert(/set vbat_max_cell_voltage = 435/.test(nb.text) && (nb.text.match(/set vbat_max_cell_voltage/g) || []).length === 1, 'vbat edited in place, not duplicated as a global');
+assert(/battery_profile 0\nset bat_capacity = 500/.test(FPV.cli.buildPatch([{ t: 'set', name: 'bat_capacity', value: '500' }], {})), 'patch writes a battery_profile block');
+FPV.setFirmware('old');
+assert.strictEqual(FPV.scopeOf('vbat_max_cell_voltage'), 'master');
+
+// --- every setting the app can emit exists in the real firmware (old and new naming)
+const emitted = (scheme) => {
+  FPV.setFirmware(scheme);
+  const ops = [];
+  FPV.PRESETS.forEach((p) => { FPV.computeTune({ ...p.fields, symptoms: ['hot', 'propwash', 'bounceback', 'oscillation', 'sluggish', 'twitchy'] }).changes.forEach((c) => ops.push({ t: 'set', name: c.name })); });
+  FPV.computeTune({ ...quad, capacity: 500, symptoms: [] }).changes.forEach((c) => ops.push({ t: 'set', name: c.name }));
+  FPV.RATE_PRESETS.forEach((r) => FPV.ratesOps(r.id).forEach((o) => ops.push(o)));
+  FPV.profileVariants({ ...quad, symptoms: [] }, 0).forEach((o) => ops.push(o));
+  FPV.DEVICES.forEach((d) => FPV.buildSetup({ board: { uarts: [1, 2, 3, 4, 5, 6] }, assignments: [{ device: d.id, uart: 1 }], clearUnassigned: true, hv: true, arm: true, angle: true, turtle: true, beeper: true }).ops.forEach((o) => ops.push(o)));
+  const names = new Set(FPV.adaptOps(ops, scheme).filter((o) => o.t === 'set').map((o) => o.name));
+  FPV.setFirmware('old');
+  return names;
+};
+[['old', '4.5'], ['new', '2025.12']].forEach(([scheme, key]) => {
+  const valid = new Set(globalThis.FW_NAMES[key]);
+  const bad = [...emitted(scheme)].filter((n) => !valid.has(n));
+  assert.strictEqual(bad.length, 0, `names not in Betaflight ${key}: ${bad.join(', ')}`);
+});
+// the AI whitelist only allows real settings too (old naming)
+Object.keys(FPV.RANGES).forEach((n) => assert(globalThis.FW_NAMES['4.5'].includes(n), 'RANGES name exists in 4.5: ' + n));
 
 console.log('All tests passed.');

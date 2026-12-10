@@ -1,4 +1,5 @@
 // Betaflight CLI parser + patcher. Edits a pasted `diff all` / `dump` in place, or builds a patch script.
+// Handles three firmware "blocks": PID profile, rate profile and (Betaflight 2025.12+) battery profile.
 (function (root) {
   const FPV = (root.FPV = root.FPV || {});
 
@@ -6,7 +7,23 @@
   const PROFILE_KEY = /^(?:[pidf]_(?:roll|pitch|yaw)|d_min_\w+|d_max_\w+|dterm_\w+|feedforward_\w+|anti_gravity_\w+|iterm_\w+|simplified_(?!gyro)\w+|tpa_\w+|vbat_sag_compensation|dyn_idle_\w+|throttle_boost\w*|motor_output_limit|thrust_linear|abs_control_gain|use_integrated_yaw|crash_recovery\w*|auto_profile_cell_count|profile_name)$/;
   // Stick-rate settings live in a "rateprofile" block.
   const RATE_KEY = /^(?:rates_type|(?:roll|pitch|yaw)_(?:rc_rate|expo|srate|rate_limit)|thr_mid|thr_expo|throttle_limit_\w+|rate_profile_name)$/;
-  FPV.scopeOf = (name) => (RATE_KEY.test(name) ? 'rateprofile' : PROFILE_KEY.test(name) ? 'profile' : 'master');
+  // Betaflight 2025.12+ moved these into a "battery_profile" block (older firmware keeps them global).
+  const BATTERY_KEY = /^(?:bat_capacity|vbat_(?:max|full|min|warning)_cell_voltage|cbat_alert_percent|force_battery_cell_count|battery_profile_name)$/;
+  const HEADER = { profile: 'profile', rateprofile: 'rateprofile', batteryprofile: 'battery_profile' };
+  let newFirmware = false;
+
+  // 'new' = Betaflight 2025.12 or newer, anything else = 4.3 – 4.5 naming.
+  FPV.setFirmware = (scheme) => { newFirmware = scheme === 'new'; };
+  FPV.firmwareScheme = (version) => (version && parseInt(version, 10) >= 2025 ? 'new' : version ? 'old' : null);
+
+  FPV.scopeOf = (name) => (RATE_KEY.test(name) ? 'rateprofile' : newFirmware && BATTERY_KEY.test(name) ? 'batteryprofile' : PROFILE_KEY.test(name) ? 'profile' : 'master');
+
+  // Newer firmware renamed the D settings (old "D max" is now d_max_*, old "D min" is plain d_*) and bat_capacity.
+  FPV.adaptOps = function (ops, scheme) {
+    if (scheme !== 'new') return ops;
+    const map = { d_roll: 'd_max_roll', d_pitch: 'd_max_pitch', d_min_roll: 'd_roll', d_min_pitch: 'd_pitch' };
+    return ops.map((o) => (o.t === 'set' && map[o.name.toLowerCase()] ? Object.assign({}, o, { name: map[o.name.toLowerCase()] }) : o));
+  };
 
   function parse(text) {
     const rows = String(text || '').replace(/\r/g, '').split('\n');
@@ -18,6 +35,7 @@
       if ((m = t.match(/^board_name\s+(\S+)/i))) board = m[1];
       if ((m = t.match(/^profile\s+(\d+)$/i))) { scope = 'profile:' + m[1]; Object.assign(o, { kind: 'profile', scope, n: +m[1] }); }
       else if ((m = t.match(/^rateprofile\s+(\d+)$/i))) { scope = 'rateprofile:' + m[1]; Object.assign(o, { kind: 'rateprofile', scope, n: +m[1] }); }
+      else if ((m = t.match(/^battery_profile\s+(\d+)$/i))) { scope = 'batteryprofile:' + m[1]; Object.assign(o, { kind: 'batteryprofile', scope, n: +m[1] }); }
       else if ((m = t.match(/^set\s+(\w+)\s*=\s*(.*)$/i))) Object.assign(o, { kind: 'set', name: m[1].toLowerCase(), value: m[2].trim() });
       else if ((m = t.match(/^feature\s+(-?)(\w+)/i))) Object.assign(o, { kind: 'feature', name: m[2].toUpperCase(), on: !m[1] });
       else if ((m = t.match(/^serial\s+(\d+)\s+/i))) Object.assign(o, { kind: 'serial', id: +m[1] });
@@ -29,10 +47,11 @@
   }
 
   const isCommentOrBlank = (s) => s.trim() === '' || s.trim().startsWith('#');
+  const BLOCKS = ['profile', 'rateprofile', 'batteryprofile'];
 
   function applyOps(text, ops, opt) {
     opt = opt || {};
-    const P = opt.profile || 0, RP = opt.rateProfile || 0;
+    const P = opt.profile || 0, RP = opt.rateProfile || 0, BP = opt.batteryProfile || 0;
     const lines = String(text || '').replace(/\r/g, '').split('\n');
     const changes = [], notes = [];
 
@@ -44,7 +63,7 @@
       return i < 0 ? trimmedEnd() : backOver(i);
     };
     const masterInsert = (p) => {
-      const i = p.lines.findIndex((l) => l.kind === 'profile' || l.kind === 'rateprofile');
+      const i = p.lines.findIndex((l) => BLOCKS.includes(l.kind));
       return i < 0 ? endIndex(p) : backOver(i);
     };
 
@@ -55,8 +74,8 @@
         const val = String(op.value);
         const sc = FPV.scopeOf(name);
         const inBlock = sc !== 'master';
-        const kind = sc === 'rateprofile' ? 'rateprofile' : 'profile';
-        const idx = sc === 'rateprofile' ? RP : op.profile !== undefined ? op.profile : P;
+        const kind = sc;
+        const idx = sc === 'rateprofile' ? RP : sc === 'batteryprofile' ? BP : op.profile !== undefined ? op.profile : P;
         const label = sc === 'profile' && idx !== P ? `${name} [profile ${idx + 1}]` : name;
         const wanted = inBlock ? kind + ':' + idx : 'master';
         const i = p.lines.findIndex((l) => l.kind === 'set' && l.name === name && l.scope === wanted);
@@ -71,9 +90,9 @@
           if (!inBlock) lines.splice(masterInsert(p), 0, line);
           else {
             const h = p.lines.findIndex((l) => l.kind === kind && l.scope === kind + ':' + idx);
-            if (h < 0) lines.splice(endIndex(p), 0, `${kind} ${idx}`, line);
+            if (h < 0) lines.splice(endIndex(p), 0, `${HEADER[kind]} ${idx}`, line);
             else {
-              let e = p.lines.findIndex((l, k) => k > h && ['profile', 'rateprofile', 'save', 'batchend'].includes(l.kind));
+              let e = p.lines.findIndex((l, k) => k > h && [...BLOCKS, 'save', 'batchend'].includes(l.kind));
               e = e < 0 ? trimmedEnd() : backOver(e);
               lines.splice(e, 0, line);
             }
@@ -129,6 +148,7 @@
         }
       }
     }
+
     // Whatever profile is selected when `save` runs is what the quad boots into. A real `diff all` ends with
     // "restore original profile selection" lines, so point those at the profile we tuned (or add them).
     const touches = (sc) => ops.some((o) => o.t === 'set' && FPV.scopeOf(o.name.toLowerCase()) === sc);
@@ -137,21 +157,22 @@
       let last = -1;
       p.lines.forEach((l, i) => { if (l.kind === kind) last = i; });
       const saveAt = () => { const s = p.lines.findIndex((l) => l.kind === 'save' || l.kind === 'batchend'); return s < 0 ? trimmedEnd() : backOver(s); };
-      if (last < 0) { lines.splice(saveAt(), 0, `${kind} ${idx}`); return; }
+      if (last < 0) { lines.splice(saveAt(), 0, `${HEADER[kind]} ${idx}`); return; }
       if (p.lines[last].n === idx) return;
       const setsAfter = p.lines.some((l, i) => i > last && l.kind === 'set' && l.scope.startsWith(kind + ':'));
-      if (setsAfter) lines.splice(saveAt(), 0, `${kind} ${idx}`);
-      else lines[last] = `${kind} ${idx}`;
+      if (setsAfter) lines.splice(saveAt(), 0, `${HEADER[kind]} ${idx}`);
+      else lines[last] = `${HEADER[kind]} ${idx}`;
     };
     if (touches('profile')) finalSelect('profile', opt.activeProfile !== undefined ? opt.activeProfile : P);
     if (touches('rateprofile')) finalSelect('rateprofile', RP);
+    if (touches('batteryprofile')) finalSelect('batteryprofile', BP);
     if (!lines.some((l) => /^save\s*$/i.test(l.trim()))) lines.push('', 'save');
     return { text: lines.join('\n'), changes, notes };
   }
 
   // A standalone script with only our changes – safest thing for a beginner to paste.
   function buildPatch(ops, opt) {
-    const P = (opt && opt.profile) || 0, RP = (opt && opt.rateProfile) || 0;
+    const P = (opt && opt.profile) || 0, RP = (opt && opt.rateProfile) || 0, BP = (opt && opt.batteryProfile) || 0;
     const out = ['# QuadTune patch – paste into Betaflight Configurator > CLI tab', ''];
     const by = (t) => ops.filter((o) => o.t === t);
     by('feature').forEach((o) => out.push(`feature ${o.on ? '' : '-'}${o.name}`));
@@ -168,6 +189,8 @@
     if (idxs.length && idxs[idxs.length - 1] !== active) out.push('', `profile ${active}`);
     const rate = sets.filter((o) => FPV.scopeOf(o.name) === 'rateprofile');
     if (rate.length) { out.push('', `rateprofile ${RP}`); rate.forEach((o) => out.push(`set ${o.name} = ${o.value}`)); }
+    const bat = sets.filter((o) => FPV.scopeOf(o.name) === 'batteryprofile');
+    if (bat.length) { out.push('', `battery_profile ${BP}`); bat.forEach((o) => out.push(`set ${o.name} = ${o.value}`)); }
     out.push('', 'save');
     return out.join('\n');
   }

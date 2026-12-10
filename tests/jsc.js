@@ -5,6 +5,7 @@ var require = function () {};
 var path = { join: function () { return ''; } };
 ['boards', 'data', 'cli', 'bbl', 'blackbox', 'tune', 'setup', 'extras'].forEach(function (f) { eval(read(base + '/js/' + f + '.js')); });
 var FPV = this.FPV;
+eval(read(base + '/tests/firmware-names.js'));
 var src = read(base + '/tests/run.js')
   .replace(/^.*require\(.*$/mg, '')
   .replace("const assert = require('assert');", '')
