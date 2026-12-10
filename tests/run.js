@@ -184,8 +184,8 @@ function makeBbl(opts) {
   };
   const names = ['loopIteration', 'time', 'gyroADC[0]', 'gyroADC[1]', 'gyroADC[2]', 'rcCommand[0]', 'rcCommand[1]', 'rcCommand[2]', 'rcCommand[3]', 'setpoint[0]', 'setpoint[1]', 'setpoint[2]', 'setpoint[3]', 'motor[0]', 'motor[1]', 'motor[2]', 'motor[3]'];
   const head = [
-    'H Product:Blackbox flight data recorder by Nicholas Sherlock', 'H Data version:2', 'H I interval:32', 'H P interval:1/1', 'H minthrottle:1070',
-    'H Field I name:' + names.join(','), 'H Field I predictor:0,0,0,0,0,0,0,0,0,0,0,0,0,4,5,5,5', 'H Field I encoding:1,1,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0',
+    'H Product:Blackbox flight data recorder by Nicholas Sherlock', 'H Data version:2', 'H I interval:32', 'H P interval:1/1', 'H minthrottle:1070', ...(opts.pred11 ? ['H motorOutput:48,2047'] : []),
+    'H Field I name:' + names.join(','), 'H Field I predictor:0,0,0,0,0,0,0,0,0,0,0,0,0,' + (opts.pred11 ? '11' : '4') + ',5,5,5', 'H Field I encoding:1,1,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0',
     'H Field P name:' + names.join(','), 'H Field P predictor:6,2,3,3,3,1,1,1,1,1,1,1,1,1,5,5,5', 'H Field P encoding:9,0,7,7,7,8,8,8,8,6,6,6,6,0,6,6,6',
   ].join('\n') + '\n';
   const bytes = Array.from(head, (c) => c.charCodeAt(0));
@@ -203,7 +203,7 @@ function makeBbl(opts) {
     if (i % 32 === 0) {
       bytes.push(73, ...uvb(cur[0]), ...uvb(cur[1]));
       for (let k = 2; k < 13; k++) bytes.push(...svb(cur[k]));
-      bytes.push(...uvb(cur[13] - 1070), ...svb(cur[14] - cur[13]), ...svb(cur[15] - cur[13]), ...svb(cur[16] - cur[13]));
+      bytes.push(...uvb(cur[13] - (opts.pred11 ? 48 : 1070)), ...svb(cur[14] - cur[13]), ...svb(cur[15] - cur[13]), ...svb(cur[16] - cur[13]));
       prev = cur.slice(); prev2 = cur.slice();
     } else {
       bytes.push(80, ...svb(cur[1] - (2 * prev[1] - prev2[1])));
@@ -229,6 +229,14 @@ assert.strictEqual(dec.cols['time(us)'].length, 6000, 'all frames decoded');
 assert(dec.cols['time(us)'].every((v, i) => v === bb1.truth.time[i]), 'time round-trips');
 assert(dec.cols['gyroadc[0]'].every((v, i) => v === bb1.truth.g0[i]), 'gyro round-trips (2-3S32 + avg2 predictor)');
 assert(dec.cols['motor[0]'].every((v, i) => v === bb1.truth.m0[i]) && dec.cols['motor[1]'].every((v, i) => v === bb1.truth.m1[i]), 'motors round-trip (minthrottle/motor0 predictors)');
+const bb11 = makeBbl({ frames: 3000, pred11: true });
+const dec11 = FPV.bbl.decode(bb11.bytes);
+assert(dec11.ok && dec11.cols['motor[0]'].every((v, i) => v === bb11.truth.m0[i]) && dec11.cols['motor[1]'].every((v, i) => v === bb11.truth.m1[i]), 'MINMOTOR predictor (11) + motorOutput header decodes: ' + dec11.error);
+const unknownPred = bb1.bytes.slice();
+const hdr = Array.from(unknownPred.slice(0, 900), (c) => String.fromCharCode(c)).join('').replace('predictor:0,0,0,0,0,0,0,0,0,0,0,0,0,4,5,5,5', 'predictor:0,0,0,0,0,0,0,0,0,0,0,0,0,4,5,5,99');
+const upBytes = Uint8Array.from([...Array.from(hdr, (c) => c.charCodeAt(0)), ...unknownPred.slice(900)]);
+const decUp = FPV.bbl.decode(upBytes);
+assert(!decUp.ok && /predictor/.test(decUp.error), 'unknown predictor refused: ' + (decUp.error || 'decoded'));
 const bbRes = FPV.blackbox.analyzeBytes(makeBbl({ frames: 20000, sigma: 8, spikes: false }).bytes);
 assert(bbRes.ok && bbRes.stats.source === 'bbl' && bbRes.noiseT > 1.2, 'analysis runs on a .bbl: ' + bbRes.error);
 const damaged = Uint8Array.from(bb1.bytes);

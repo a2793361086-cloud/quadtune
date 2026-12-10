@@ -130,6 +130,17 @@
     const iTime = idx('time'), iGyro = idx('gyroadc[0]'), iM0 = idx('motor[0]');
     if (iTime < 0 || iGyro < 0) return { error: 'The log has no time/gyro fields.' };
     const minThrottle = parseInt(h.minthrottle || '1000', 10), vbatref = parseInt(h.vbatref || '0', 10);
+    const minMotor = parseInt((h.motorOutput || '').split(',')[0], 10);
+    // Refuse logs that use a predictor or encoding we do not implement, instead of guessing.
+    const KNOWN_PRED = [0, 1, 2, 3, 4, 5, 6, 8, 9, 11], KNOWN_ENC = [0, 1, 3, 6, 7, 8, 9];
+    for (const ft of 'IP') {
+      if (defs[ft].pred.length !== names.length) return { error: 'The log header is inconsistent.' };
+      for (let i = 0; i < names.length; i++) {
+        if (!KNOWN_PRED.includes(defs[ft].pred[i])) return { error: `This log uses a field predictor (${defs[ft].pred[i]}) this reader does not know. Export a CSV from Blackbox Explorer instead.` };
+        if (!KNOWN_ENC.includes(defs[ft].enc[i])) return { error: `This log uses a field encoding (${defs[ft].enc[i]}) this reader does not know. Export a CSV from Blackbox Explorer instead.` };
+      }
+    }
+    if (defs.I.pred.includes(11) && !Number.isFinite(minMotor)) return { error: 'The log header has no motorOutput range.' };
     const cols = {}, take = [];
     names.forEach((n, i) => { if (WANT[n]) { cols[WANT[n]] = []; take.push([i, WANT[n]]); } });
 
@@ -145,7 +156,8 @@
           case 6: cur[i] = v + (prev ? prev[i] + 1 : 0); break;
           case 8: cur[i] = v + 1500; break;
           case 9: cur[i] = v + vbatref; break;
-          default: cur[i] = v;
+          case 11: cur[i] = v + minMotor; break; // MINMOTOR: lowest motor output from the header
+          default: cur[i] = v; // predictor 0 (raw); unknown ids were refused above
         }
       }
     };

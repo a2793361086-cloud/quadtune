@@ -213,7 +213,8 @@
     $$('[name=sym]').forEach((x) => (x.checked = (o.sym || []).includes(x.value)));
   };
   g('shareLink').onclick = async () => {
-    const url = location.href.split('#')[0] + '#q=' + encodeURIComponent(btoa(JSON.stringify(collectShare())));
+    const base = location.protocol === 'file:' ? 'https://a2793361086-cloud.github.io/quadtune/' : location.href.split('#')[0]; // desktop app runs from a local file
+    const url = base + '#q=' + encodeURIComponent(btoa(JSON.stringify(collectShare())));
     try { await navigator.clipboard.writeText(url); g('shareInfo').textContent = 'Link copied. Anyone opening it gets these quad answers (no CLI, no key).'; }
     catch (e) { g('shareInfo').textContent = url; }
   };
