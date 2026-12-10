@@ -30,5 +30,11 @@ Browser app that tunes FPV drones for Betaflight (4.3+) and sets up UARTs for be
 - Tune values (baseline PIDs) are estimates; nothing has been flown.
 - Git: one local commit (`main`) authored as the GitHub noreply address; NOT pushed (no gh / credentials were available). No license added yet.
 
+## Releasing (as of v0.5.1)
+- Windows installer: pushing a `v*` tag runs `.github/workflows/release.yml` (runs `node tests/run.js` first) and attaches `QuadTune.Setup.<v>.exe`.
+- macOS: GitHub cancels the Mac job instantly (account/billing restriction), so build locally and `gh release upload`. Build from a clean `git archive <tag>` (copy-app.js copies the working tree), build `--arm64` and `--x64` in separate runs (two DMGs mounted at once collide on the volume name), at `nice -n 19`. `desktop/afterpack.js` ad-hoc signs the app; check with `codesign --verify --deep --strict -v`. Without Node on the Mac, unpack the Node tarball into `~/.local/node`.
+- Setting names are verified per firmware release: `tests/firmware-names.js` holds the valid `set` names for 4.3.2, 4.4.3, 4.5.5, 2025.12.5, 2026.6.2 and 2026.12.2. When a new Betaflight generation ships, add its tag and re-run the name test.
+- Betaflight generations: 4.3–4.5 (`d_min_*`), 2025.12.x (D renamed), 2026.6+ (battery settings in a `battery_profile` block).
+
 ## Next ideas
 Push to GitHub (public repo `quadtune`), more BNF presets, license, test USB on real hardware, blackbox-based tuning.
