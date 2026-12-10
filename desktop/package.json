@@ -1,7 +1,7 @@
 {
   "name": "quadtune",
   "productName": "QuadTune",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Easy Betaflight setup and tuning for FPV beginners",
   "main": "main.js",
   "author": "QuadTune contributors",
