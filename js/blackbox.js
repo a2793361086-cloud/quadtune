@@ -125,12 +125,27 @@
     parseCsv, noiseLevel,
 
     analyze(text) {
+      const fail = (m) => ({ ok: false, error: m, findings: [], symptoms: [], noiseT: null, stats: {} });
+      if (!text || text.length < 200) return fail('The file looks empty.');
+      if (text.slice(0, 40).includes('Product:Blackbox')) return fail('This is a raw .bbl/.bfl file. Load it as a file so it can be decoded, or export a CSV from Betaflight Blackbox Explorer.');
+      return this.analyzeCols(parseCsv(text));
+    },
+
+    // Accepts the raw bytes of a .bbl/.bfl log or a CSV file.
+    analyzeBytes(bytes) {
+      if (FPV.bbl && FPV.bbl.isBbl(bytes)) {
+        const d = FPV.bbl.decode(bytes);
+        if (!d.ok) return { ok: false, error: d.error, findings: [], symptoms: [], noiseT: null, stats: {} };
+        const r = this.analyzeCols(d.cols);
+        if (r.ok) { r.stats.source = 'bbl'; r.findings.unshift({ level: 'info', text: `Read ${d.info.frames.toLocaleString ? d.info.frames.toLocaleString() : d.info.frames} frames straight from the .bbl (experimental decoder${d.info.damaged ? ', ' + d.info.damaged + ' damaged frames skipped' : ''}).` }); }
+        return r;
+      }
+      return this.analyze(typeof TextDecoder !== 'undefined' ? new TextDecoder('utf-8').decode(bytes) : Array.from(bytes, (c) => String.fromCharCode(c)).join(''));
+    },
+
+    analyzeCols(c) {
       const res = { ok: false, error: '', findings: [], symptoms: [], noiseT: null, stats: {} };
       const fail = (m) => { res.error = m; return res; };
-      if (!text || text.length < 200) return fail('The file looks empty.');
-      if (/^H Product:Blackbox/.test(text.slice(0, 40)) || text.slice(0, 20).includes('Product:Blackbox'))
-        return fail('This is a raw .bbl/.bfl file. Open it in Betaflight Blackbox Explorer and use "Export CSV" (or run blackbox_decode), then load that CSV here.');
-      const c = parseCsv(text);
       if (!c || !c['time(us)'] || !c['gyroadc[0]'] || !c['gyroadc[1]']) return fail('Could not find the columns we need (time and gyroADC). Use a CSV exported from Blackbox Explorer or blackbox_decode.');
       const n = c['time(us)'].length;
       if (n < 2000) return fail('The log is too short (need at least a few seconds of flight).');

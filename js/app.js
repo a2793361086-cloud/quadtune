@@ -88,7 +88,7 @@
     if (!f) { g('bbOut').innerHTML = ''; return; }
     g('bbOut').innerHTML = '<p class="hint">Analysing…</p>';
     await new Promise((r) => setTimeout(r, 30));
-    try { BB = FPV.blackbox.analyze(await f.text()); }
+    try { BB = FPV.blackbox.analyzeBytes(new Uint8Array(await f.arrayBuffer())); }
     catch (err) { BB = { ok: false, error: 'Could not analyse this file: ' + err.message }; }
     if (!BB.ok) { g('bbOut').innerHTML = `<div class="warn">${esc(BB.error)}</div>`; BB = null; return; }
     const s = BB.stats;

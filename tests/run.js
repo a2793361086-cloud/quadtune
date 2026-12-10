@@ -1,6 +1,6 @@
 // Run: node tests/run.js
 const path = require('path');
-['boards', 'data', 'cli', 'blackbox', 'tune', 'setup', 'extras'].forEach((f) => require(path.join(__dirname, '..', 'js', f + '.js')));
+['boards', 'data', 'cli', 'bbl', 'blackbox', 'tune', 'setup', 'extras'].forEach((f) => require(path.join(__dirname, '..', 'js', f + '.js')));
 const assert = require('assert');
 const FPV = globalThis.FPV;
 
@@ -149,5 +149,89 @@ FPV.PRESETS.forEach((p) => {
 });
 assert(FPV.computeTune({ ...quad, cells: 2 }).warnings.some((x) => /underpowered/.test(x)), '5" on 2S warns');
 assert(FPV.computeTune({ ...quad, propSize: 1.6, cells: 4, auw: 30 }).warnings.some((x) => /dangerous/.test(x)), 'whoop on 4S warns');
+
+// --- raw .bbl decoder: round-trip a synthetic log through an independent byte-level encoder
+function makeBbl(opts) {
+  opts = opts || {};
+  let seed = 99; const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+  const gauss = () => (rnd() + rnd() + rnd() + rnd() - 2) * 1.73;
+  const uvb = (v) => { const o = []; while (v >= 128) { o.push((v % 128) | 128); v = Math.floor(v / 128); } o.push(v); return o; };
+  const svb = (v) => uvb(v >= 0 ? v * 2 : -v * 2 - 1);
+  const tag88 = (vs) => { let tag = 0; const o = []; vs.forEach((v, i) => { if (v !== 0) { tag |= 1 << i; o.push(...svb(v)); } }); return [tag, ...o]; };
+  const le = (v, n) => { const o = []; for (let i = 0; i < n; i++) o.push((v >> (8 * i)) & 255); return o; };
+  const tag23 = (v) => {
+    const fit = (lo, hi) => v.every((x) => x >= lo && x <= hi);
+    if (fit(-2, 1)) return [((v[0] & 3) << 4) | ((v[1] & 3) << 2) | (v[2] & 3)];
+    if (fit(-8, 7)) return [(1 << 6) | (v[0] & 15), ((v[1] & 15) << 4) | (v[2] & 15)];
+    if (fit(-32, 31)) return [(2 << 6) | (v[0] & 63), v[1] & 63, v[2] & 63];
+    const sel = v.map((x) => (x >= -128 && x <= 127 ? 0 : x >= -32768 && x <= 32767 ? 1 : x >= -8388608 && x <= 8388607 ? 2 : 3));
+    const o = [(3 << 6) | sel[0] | (sel[1] << 2) | (sel[2] << 4)];
+    v.forEach((x, i) => o.push(...le(x, sel[i] + 1)));
+    return o;
+  };
+  const tag416 = (v) => {
+    const sel = v.map((x) => (x === 0 ? 0 : x >= -8 && x <= 7 ? 1 : x >= -128 && x <= 127 ? 2 : 3));
+    const nibs = [];
+    v.forEach((x, i) => { if (sel[i] === 1) nibs.push(x & 15); else if (sel[i] === 2) nibs.push((x >> 4) & 15, x & 15); else if (sel[i] === 3) nibs.push((x >> 12) & 15, (x >> 8) & 15, (x >> 4) & 15, x & 15); });
+    if (nibs.length % 2) nibs.push(0);
+    const o = [sel[0] | (sel[1] << 2) | (sel[2] << 4) | (sel[3] << 6)];
+    for (let i = 0; i < nibs.length; i += 2) o.push((nibs[i] << 4) | nibs[i + 1]);
+    return o;
+  };
+  const names = ['loopIteration', 'time', 'gyroADC[0]', 'gyroADC[1]', 'gyroADC[2]', 'rcCommand[0]', 'rcCommand[1]', 'rcCommand[2]', 'rcCommand[3]', 'setpoint[0]', 'setpoint[1]', 'setpoint[2]', 'setpoint[3]', 'motor[0]', 'motor[1]', 'motor[2]', 'motor[3]'];
+  const head = [
+    'H Product:Blackbox flight data recorder by Nicholas Sherlock', 'H Data version:2', 'H I interval:32', 'H P interval:1/1', 'H minthrottle:1070',
+    'H Field I name:' + names.join(','), 'H Field I predictor:0,0,0,0,0,0,0,0,0,0,0,0,0,4,5,5,5', 'H Field I encoding:1,1,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0',
+    'H Field P name:' + names.join(','), 'H Field P predictor:6,2,3,3,3,1,1,1,1,1,1,1,1,1,5,5,5', 'H Field P encoding:9,0,7,7,7,8,8,8,8,6,6,6,6,0,6,6,6',
+  ].join('\n') + '\n';
+  const bytes = Array.from(head, (c) => c.charCodeAt(0));
+  const truth = { time: [], g0: [], m0: [], m1: [], marks: [] };
+  const N = opts.frames || 6000, rate = 2000, sigma = opts.sigma === undefined ? 1 : opts.sigma;
+  let prev = null, prev2 = null;
+  for (let i = 0; i < N; i++) {
+    const g = [Math.round(sigma * gauss()), Math.round(sigma * gauss()), Math.round(sigma * gauss())];
+    const rc = [Math.round(20 * gauss()), 0, 0, 1300 + (i % 400)];
+    const sp = [Math.round(60 * gauss()), 0, 3, 0];
+    if (opts.spikes !== false) { if (i % 97 === 5) g[0] += 700; if (i % 61 === 7) g[1] -= 20; if (i % 53 === 3) rc[1] = 2000; if (i % 41 === 9) rc[0] += 90; }
+    const m = 1200 + Math.round(40 * Math.sin(i / 50));
+    const mm = [m, m + Math.round(5 * gauss()), m - 7, m + 3];
+    const cur = [i, 1000000 + Math.round(i * 1e6 / rate), ...g, ...rc, ...sp, ...mm];
+    if (i % 32 === 0) {
+      bytes.push(73, ...uvb(cur[0]), ...uvb(cur[1]));
+      for (let k = 2; k < 13; k++) bytes.push(...svb(cur[k]));
+      bytes.push(...uvb(cur[13] - 1070), ...svb(cur[14] - cur[13]), ...svb(cur[15] - cur[13]), ...svb(cur[16] - cur[13]));
+      prev = cur.slice(); prev2 = cur.slice();
+    } else {
+      bytes.push(80, ...svb(cur[1] - (2 * prev[1] - prev2[1])));
+      bytes.push(...tag23([2, 3, 4].map((k) => cur[k] - Math.trunc((prev[k] + prev2[k]) / 2))));
+      bytes.push(...tag416([5, 6, 7, 8].map((k) => cur[k] - prev[k])));
+      bytes.push(...tag88([9, 10, 11, 12].map((k) => cur[k] - prev[k])));
+      bytes.push(...svb(cur[13] - prev[13]));
+      bytes.push(...tag88([14, 15, 16].map((k) => cur[k] - cur[13])));
+      prev2 = prev; prev = cur;
+    }
+    if (i === 100) bytes.push(69, 0, ...uvb(cur[1]));
+    truth.marks.push(bytes.length - head.length);
+    truth.time.push(cur[1]); truth.g0.push(cur[2]); truth.m0.push(cur[13]); truth.m1.push(cur[14]);
+  }
+  bytes.push(69, 255, ...Array.from('End of log\0', (c) => c.charCodeAt(0)));
+  return { bytes: Uint8Array.from(bytes), truth };
+}
+const bb1 = makeBbl({ frames: 6000 });
+assert(FPV.bbl.isBbl(bb1.bytes), 'bbl magic detected');
+const dec = FPV.bbl.decode(bb1.bytes);
+assert(dec.ok, 'bbl decodes: ' + dec.error);
+assert.strictEqual(dec.cols['time(us)'].length, 6000, 'all frames decoded');
+assert(dec.cols['time(us)'].every((v, i) => v === bb1.truth.time[i]), 'time round-trips');
+assert(dec.cols['gyroadc[0]'].every((v, i) => v === bb1.truth.g0[i]), 'gyro round-trips (2-3S32 + avg2 predictor)');
+assert(dec.cols['motor[0]'].every((v, i) => v === bb1.truth.m0[i]) && dec.cols['motor[1]'].every((v, i) => v === bb1.truth.m1[i]), 'motors round-trip (minthrottle/motor0 predictors)');
+const bbRes = FPV.blackbox.analyzeBytes(makeBbl({ frames: 20000, sigma: 8, spikes: false }).bytes);
+assert(bbRes.ok && bbRes.stats.source === 'bbl' && bbRes.noiseT > 1.2, 'analysis runs on a .bbl: ' + bbRes.error);
+const damaged = Uint8Array.from(bb1.bytes);
+for (let i = 3000; i < 3040; i++) damaged[i * 3] = (damaged[i * 3] + 77) & 255;
+const decDmg = FPV.bbl.decode(damaged);
+assert(decDmg.ok === true || /damaged|trusted|little/.test(decDmg.error), 'corrupted log is decoded with skips or refused cleanly');
+assert(!FPV.bbl.decode(Uint8Array.from(Array.from('H Product:Blackbox\nH Data version:2\nxxxx', (c) => c.charCodeAt(0)))).ok, 'garbage .bbl refused');
+assert(!FPV.blackbox.analyzeBytes(Uint8Array.from([1, 2, 3, 4])).ok, 'tiny binary refused');
 
 console.log('All tests passed.');

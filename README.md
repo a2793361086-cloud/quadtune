@@ -27,7 +27,7 @@ Open <http://localhost:8765> in desktop **Chrome or Edge** (needed for USB).
 
 ## Blackbox analysis
 
-In step 3, load a CSV exported from Betaflight Blackbox Explorer (or made with `blackbox_decode`). QuadTune measures gyro noise, oscillation, propwash after throttle chops, bounceback after flips and motor load, then feeds the results into the tune. Raw `.bbl` files are not read directly yet. Thresholds are heuristics.
+In step 3, load a `.bbl` log or a CSV exported from Betaflight Blackbox Explorer (or made with `blackbox_decode`). QuadTune measures gyro noise, oscillation, propwash after throttle chops, bounceback after flips and motor load, then feeds the results into the tune. Raw `.bbl` / `.bfl` files are decoded directly by an **experimental** reader (`js/bbl.js`, tested only on synthetic logs; it refuses a log it can't trust and asks for a CSV instead). Thresholds are heuristics.
 
 ## Desktop apps (macOS DMG, Windows installer)
 

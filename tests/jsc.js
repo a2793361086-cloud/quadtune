@@ -3,7 +3,7 @@ var read = function (p) { return ObjC.unwrap($.NSString.stringWithContentsOfFile
 var base = ObjC.unwrap($.NSProcessInfo.processInfo.environment.objectForKey('QT_DIR'));
 var require = function () {};
 var path = { join: function () { return ''; } };
-['boards', 'data', 'cli', 'blackbox', 'tune', 'setup', 'extras'].forEach(function (f) { eval(read(base + '/js/' + f + '.js')); });
+['boards', 'data', 'cli', 'bbl', 'blackbox', 'tune', 'setup', 'extras'].forEach(function (f) { eval(read(base + '/js/' + f + '.js')); });
 var FPV = this.FPV;
 var src = read(base + '/tests/run.js')
   .replace(/^.*require\(.*$/mg, '')

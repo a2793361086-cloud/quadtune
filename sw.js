@@ -1,6 +1,6 @@
 // Offline cache for the QuadTune app shell. Bump CACHE when files change.
-const CACHE = 'quadtune-v3';
-const FILES = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'icon.svg', 'js/boards.js', 'js/data.js', 'js/cli.js', 'js/blackbox.js', 'js/tune.js', 'js/setup.js', 'js/extras.js', 'js/ai.js', 'js/serial.js', 'js/app.js'];
+const CACHE = 'quadtune-v4';
+const FILES = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'icon.svg', 'js/boards.js', 'js/data.js', 'js/cli.js', 'js/bbl.js', 'js/blackbox.js', 'js/tune.js', 'js/setup.js', 'js/extras.js', 'js/ai.js', 'js/serial.js', 'js/app.js'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(
   caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())
