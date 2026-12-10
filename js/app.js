@@ -77,10 +77,14 @@
   // ---------- step 3: CLI
   function cliInfo() {
     const text = g('cli').value;
-    if (!text.trim()) { g('cliInfo').textContent = 'No CLI pasted – you will get a patch to paste.'; return; }
+    if (!text.trim()) { g('cliInfo').textContent = 'No CLI pasted – you will get a patch to paste.'; g('cliDoctor').innerHTML = ''; return; }
     const p = FPV.cli.parse(text);
     const lowVer = p.version && parseFloat(p.version) < 4.3;
     g('cliInfo').textContent = `Detected: Betaflight ${p.version || '?'}${p.board ? ' · ' + p.board : ''}${lowVer ? ' – WARNING: tuning names need 4.3+; update firmware first' : ''}`;
+    const found = FPV.doctor(text, { poles: +g('poles').value });
+    g('cliDoctor').innerHTML = found.length
+      ? `<div class="warn${found.some((f) => f.level === 'warn') ? '' : ' info'}"><b>CLI health check</b><ul>${found.map((f) => `<li>${f.level === 'warn' ? '⚠ ' : 'ℹ '}${esc(f.text)}</li>`).join('')}</ul></div>`
+      : '<p class="hint">CLI health check: nothing worrying found.</p>';
   }
   g('cli').addEventListener('input', cliInfo);
   g('cliFile').addEventListener('change', async (e) => { const f = e.target.files[0]; if (f) { g('cli').value = await f.text(); cliInfo(); } });
@@ -183,6 +187,8 @@
     const k = [];
     if (S.summary) k.push(`<div class="kpi"><small>Build noise</small><b>${S.summary.noiseLabel}</b></div><div class="kpi"><small>RPM filter</small><b>${S.summary.rpmOn ? 'ON' : 'OFF'}</b></div>`);
     k.push(`<div class="kpi"><small>Settings ${hasCli ? 'changed' : 'to apply'}</small><b>${changes.length}</b></div>`);
+    const ft = FPV.flightTime(S.quad);
+    if (ft) k.push(`<div class="kpi" title="Very rough: hover efficiency by prop size, scaled by flying style, 80% of the battery used."><small>Est. flight time</small><b>~${ft < 2 ? ft.toFixed(1) : Math.round(ft)} min</b></div>`);
     const warn = S.warnings.length ? `<div class="warn"><b>Check these</b><ul>${S.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : '';
     const extra = cliNotes.slice();
     if (!hasCli && ops.some((o) => o.t === 'aux')) extra.push('No CLI pasted: if your flight controller already has an arm or angle switch, this patch adds a second one. Paste `diff all` (or read it over USB) first to avoid that.');

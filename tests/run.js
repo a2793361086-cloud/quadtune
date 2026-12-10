@@ -334,4 +334,20 @@ const emitted = (scheme) => {
 // the AI whitelist only allows real settings too (old naming)
 Object.keys(FPV.RANGES).forEach((n) => assert(globalThis.FW_NAMES['4.5'].includes(n), 'RANGES name exists in 4.5: ' + n));
 
+// --- CLI health check
+const badCli = ['# Betaflight / STM32F405 (S405) 4.5.1', 'set motor_pwm_protocol = DSHOT300', 'set dshot_bidir = OFF', 'set rpm_filter_harmonics = 3', 'set debug_mode = GYRO_SCALED', 'set vbat_min_cell_voltage = 280', 'set vbat_warning_cell_voltage = 270', 'set motor_poles = 12', 'serial 0 66 115200 57600 0 115200', '', 'save'].join('\n');
+const dr = FPV.doctor(badCli, { poles: 14 }).map((f) => f.text).join('\n');
+['No ARM switch', 'RPM filter does nothing|rpm_filter_harmonics is set but', 'debug_mode is GYRO_SCALED', 'vbat_min_cell_voltage is 2.8', 'not above the minimum', 'motor_poles = 12', 'UART1 is set to GPS and serial receiver'].forEach((re) => assert(new RegExp(re).test(dr), 'doctor finds: ' + re));
+const goodCli = ['# Betaflight / STM32F405 (S405) 4.5.1', 'set motor_pwm_protocol = DSHOT300', 'set dshot_bidir = ON', 'set rpm_filter_harmonics = 3', 'set motor_poles = 14', 'aux 0 0 0 1700 2100 0 0', 'serial 1 64 115200 57600 0 115200', 'save'].join('\n');
+assert.strictEqual(FPV.doctor(goodCli, { poles: 14 }).filter((f) => f.level === 'warn').length, 0, 'clean CLI has no warnings');
+assert(!FPV.doctor('set p_roll = 45\nset motor_pwm_protocol = DSHOT300\n', null).some((f) => /ARM/.test(f.text)), 'partial paste does not claim ARM is missing');
+assert(FPV.doctor(goodCli + '\naux 5 0 3 1700 2100 0 0', null).some((f) => /more than once/.test(f.text)), 'duplicate ARM flagged');
+assert.strictEqual(FPV.doctor('', null).length, 0);
+
+// --- flight-time estimate stays in a believable range for every preset and needs weight + capacity
+assert.strictEqual(FPV.flightTime({ ...quad, auw: 0, capacity: 500 }), null); assert.strictEqual(FPV.flightTime({ ...quad, auw: 600, capacity: 0 }), null);
+FPV.PRESETS.forEach((p) => { const m = FPV.flightTime(p.fields); assert(m > 1.5 && m < 15, `${p.id} flight time ${m && m.toFixed(1)} min is plausible`); });
+assert(FPV.flightTime({ ...quad, capacity: 1500 }) > FPV.flightTime({ ...quad, capacity: 1000 }), 'bigger battery flies longer');
+assert(FPV.flightTime({ ...quad, capacity: 1300, style: 'race' }) < FPV.flightTime({ ...quad, capacity: 1300, style: 'cinematic' }), 'racing drains faster than cinematic');
+
 console.log('All tests passed.');

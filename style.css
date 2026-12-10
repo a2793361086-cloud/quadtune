@@ -97,3 +97,4 @@ tr:nth-child(even) td{background:color-mix(in srgb,var(--bg) 35%,transparent)}
 footer{padding-top:8px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(max-width:560px){h1{font-size:28px}section{padding:16px}}
+.warn.info{background:color-mix(in srgb,#388bfd 12%,transparent);border-color:#388bfd}

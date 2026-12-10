@@ -108,6 +108,7 @@
   <p class="hint">Plug the FC in by USB, <b>close Betaflight Configurator</b>, then click. Works in desktop Chrome or Edge. Or paste manually:</p>
   <textarea id="cli" rows="14" spellcheck="false" placeholder="# Betaflight / STM32F405 (S405) 4.5.1 ...&#10;set p_roll = 45&#10;..."></textarea>
   <div class="row"><input type="file" id="cliFile" accept=".txt,.cli,.log"> <span id="cliInfo" class="hint"></span></div>
+  <div id="cliDoctor"></div>
   <h3>Blackbox log <small>optional – makes the tune data-driven</small></h3>
   <p class="hint">Fly 30 s+ with blackbox on (2 kHz+ rate, ideally debug mode GYRO_SCALED). Load the <b>.bbl / .bfl</b> file straight from your SD card or flash (experimental reader), or a <b>CSV</b> exported from Betaflight Blackbox Explorer. We measure noise, propwash, bounceback and motor load, then adjust the tune.</p>
   <div class="row"><input type="file" id="bbFile" accept=".bbl,.bfl,.csv,.txt"> <label class="check"><input type="checkbox" id="bbUse" checked> Use findings in the tune</label></div>

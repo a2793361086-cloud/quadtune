@@ -294,7 +294,7 @@
     // structural – set by the engine only, never by AI
     rpm_filter_harmonics: R(0, 3, { lock: true }), motor_poles: R(4, 36, { lock: true }),
     dshot_bidir: { enum: ['ON', 'OFF'], lock: true },
-    simplified_pids_mode: { enum: ['ON', 'OFF', 'RP'], lock: true },
+    simplified_pids_mode: { enum: ['OFF', 'RP', 'RPY'], lock: true },
     simplified_gyro_filter: { enum: ['ON', 'OFF'], lock: true },
     simplified_dterm_filter: { enum: ['ON', 'OFF'], lock: true },
   };

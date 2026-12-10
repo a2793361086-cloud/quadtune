@@ -78,6 +78,66 @@
     return { race: 'race', cinematic: 'cinematic', longrange: 'cinematic' }[q.style] || 'freestyle';
   };
 
+  // VERY rough flight-time estimate (+/- 40%): hover efficiency by prop size, scaled up for how hard the style flies.
+  FPV.flightTime = function (q) {
+    if (!q || !(q.auw > 0) || !(q.capacity > 0)) return null;
+    const eff = { 1.6: 4, 2: 5, 2.5: 5.5, 3: 6.5, 3.5: 7, 4: 7.5, 5: 7.5, 6: 8, 7: 8.5 }[q.propSize] || 7; // grams per watt at hover
+    const hard = { race: 4, freestyle: 3, cinematic: 2.2, longrange: 1.5 }[q.style] || 3;
+    const factor = hard * (q.propSize <= 2.5 ? 0.8 : 1);
+    const wh = (q.capacity / 1000) * 0.8 * (q.hv ? 3.8 : 3.7) * q.cells; // 80% usable energy
+    return wh / ((q.auw / eff) * factor) * 60;
+  };
+
+  // CLI health check: looks at a pasted `diff all` (or `dump`) for common beginner traps. Returns [{level, text}].
+  // `diff all` only lists non-default settings, so "missing" checks run only when the text looks like a full export.
+  FPV.doctor = function (text, quad) {
+    const out = [];
+    if (!String(text || '').trim()) return out;
+    const p = FPV.cli.parse(text);
+    const full = /^#\s*Betaflight\s*\//m.test(text) && /^save\s*$/m.test(text);
+    const val = (name, scope) => { const l = p.lines.find((x) => x.kind === 'set' && x.name === name && (scope ? x.scope === scope : x.scope === 'master' || x.scope.startsWith('profile:0') || x.scope.startsWith('rateprofile:0') || x.scope.startsWith('batteryprofile:0'))); return l ? l.value : null; };
+    const num = (name) => { const v = val(name); return v === null ? null : parseFloat(v); };
+    const add = (level, t) => out.push({ level, text: t });
+
+    // arming
+    const aux = [];
+    p.lines.forEach((l) => { const m = l.raw.trim().match(/^aux\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)/i); if (m && +m[5] > +m[4]) aux.push({ mode: +m[2], ch: +m[3] }); });
+    if (full && !aux.some((a) => a.mode === 0)) add('warn', 'No ARM switch is set up (no "aux … 0 …" line), so the quad cannot arm. Tick "Arm switch" in step 2, or set one in the Modes tab.');
+    const armCh = aux.filter((a) => a.mode === 0);
+    if (armCh.length > 1) add('warn', 'ARM is assigned more than once. Betaflight arms if ANY of those ranges is active, which is easy to trip by accident. Keep one.');
+
+    // motor protocol / rpm filter
+    const proto = (val('motor_pwm_protocol') || '').toUpperCase();
+    if (proto && !/^DSHOT|BRUSHED/.test(proto)) add('warn', `Motor protocol is ${proto}. Digital DSHOT300 is more reliable and is required for the RPM filter.`);
+    if (/^DSHOT150$/.test(proto)) add('info', 'DSHOT150 is slow; DSHOT300 is the usual choice.');
+    const bidir = (val('dshot_bidir') || '').toUpperCase() === 'ON';
+    const harm = num('rpm_filter_harmonics');
+    if (bidir && harm === 0) add('info', 'Bidirectional DShot is ON but rpm_filter_harmonics is 0, so the RPM filter is off. Set it to 3 for a cleaner tune.');
+    if (!bidir && harm !== null && harm > 0) add('warn', 'rpm_filter_harmonics is set but bidirectional DShot is OFF, so the RPM filter does nothing. Turn bidirectional DShot on (needs Bluejay / AM32 / BLHeli_32), or ignore.');
+
+    // battery
+    const vmin = num('vbat_min_cell_voltage'), vwarn = num('vbat_warning_cell_voltage');
+    if (vmin !== null && vmin < 300) add('warn', `vbat_min_cell_voltage is ${vmin / 100} V per cell. Flying a LiPo below about 3.3 V shortens its life; 3.3 V is safer.`);
+    if (vmin !== null && vwarn !== null && vwarn <= vmin) add('warn', 'The low-battery warning voltage is not above the minimum voltage, so you would get no warning before the battery is "empty".');
+
+    // misc
+    const dbg = (val('debug_mode') || '').toUpperCase();
+    if (dbg && dbg !== 'NONE') add('info', `debug_mode is ${dbg}. Set it back to NONE for normal flying (use GYRO_SCALED only while recording blackbox for tuning).`);
+    if ((val('iterm_relax') || '').toUpperCase() === 'OFF') add('info', 'iterm_relax is OFF. It usually helps stop bounceback after flips; the default is RP.');
+    if (num('gyro_lpf1_static_hz') === 0 && num('gyro_lpf1_dyn_min_hz') === 0) add('info', 'Both gyro low-pass filters are off. Fine only on a very clean build with RPM filtering.');
+    if ((val('failsafe_procedure') || '').toUpperCase().includes('GPS') && !p.lines.some((l) => l.kind === 'serial' && (l.raw.split(/\s+/)[2] & 2))) add('warn', 'Failsafe is set to GPS Rescue but no UART has the GPS function. Set up the GPS, or change the failsafe procedure.');
+    if (quad && quad.poles && num('motor_poles') !== null && num('motor_poles') !== quad.poles) add('warn', `Your CLI says motor_poles = ${num('motor_poles')} but the quad form says ${quad.poles} magnets. A wrong pole count makes the RPM filter notch the wrong frequency.`);
+
+    // UART conflicts: only one of these functions can run on a UART
+    const EXCL = { 2: 'GPS', 64: 'serial receiver', 1024: 'ESC telemetry', 2048: 'SmartAudio', 4096: 'IRC Tramp' };
+    p.lines.filter((l) => l.kind === 'serial').forEach((l) => {
+      const mask = parseInt(l.raw.trim().split(/\s+/)[2], 10) || 0;
+      const on = Object.keys(EXCL).filter((b) => mask & +b).map((b) => EXCL[b]);
+      if (on.length > 1) add('warn', `UART${l.id + 1} is set to ${on.join(' and ')} at the same time. One UART can only run one of these; move one to another UART.`);
+    });
+    return out;
+  };
+
   // Checklist items: {text, why?} grouped by phase. Built from the user's own answers.
   FPV.buildChecklist = function (o) {
     const q = o.quad || {}, L = { bench: [], first: [], after: [] };
