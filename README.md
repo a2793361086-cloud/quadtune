@@ -29,9 +29,11 @@ Open <http://localhost:8765> in desktop **Chrome or Edge** (needed for USB).
 
 In step 3, load a `.bbl` log or a CSV exported from Betaflight Blackbox Explorer (or made with `blackbox_decode`). QuadTune measures gyro noise, oscillation, propwash after throttle chops, bounceback after flips and motor load, then feeds the results into the tune. Raw `.bbl` / `.bfl` files are decoded directly by an **experimental** reader (`js/bbl.js`, tested only on synthetic logs; it refuses a log it can't trust and asks for a CSV instead). Thresholds are heuristics.
 
-## Desktop apps (macOS DMG, Windows installer)
+## Download (macOS DMG, Windows installer)
 
-`desktop/` wraps the same web app in Electron with USB support. Builds run on GitHub Actions: push a tag like `v0.2.0` (or run the workflow manually) and the DMG and `.exe` are attached to the release. Builds are unsigned, so macOS needs right-click → Open the first time and Windows shows a SmartScreen "More info → Run anyway" prompt. Local build: `cd desktop && npm install && npm run dist:mac` (or `dist:win`). The Mac job on GitHub Actions was cancelled before getting a runner on the first tries, so if no DMG is attached to a release, build it locally on a Mac as above.
+Get the latest from the [Releases page](https://github.com/a2793361086-cloud/quadtune/releases/latest): `QuadTune.Setup.<version>.exe` for Windows and `QuadTune-<version>-arm64.dmg` for Apple Silicon Macs. Builds are unsigned, so macOS needs right-click → Open the first time and Windows shows a SmartScreen "More info → Run anyway" prompt. There is no Intel Mac build yet.
+
+`desktop/` wraps the same web app in Electron with USB support. The Windows installer is built by GitHub Actions when a `v*` tag is pushed. GitHub currently cancels the macOS job before it gets a runner (an account/billing restriction, not a workflow bug), so the Mac DMG is built locally and attached to the release: `cd desktop && npm install && npm run dist:mac` (arm64 + x64), then `gh release upload <tag> dist/*.dmg`.
 
 ## Tests
 

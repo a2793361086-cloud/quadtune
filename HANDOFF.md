@@ -17,7 +17,7 @@ Browser app that tunes FPV drones for Betaflight (4.3+) and sets up UARTs for be
 - `presets/babyape_pro_v3.txt` – saved patch for the DarwinFPV Baby Ape Pro V3
 - `js/blackbox.js` – CSV blackbox analysis (noise, oscillation, propwash, bounceback, motor load); raw .bbl decoded by experimental `js/bbl.js` (synthetic-log tests only)
 - `js/extras.js` – stick-rate presets, pre-flight checklist
-- `desktop/` – Electron wrapper; `.github/workflows/release.yml` builds Windows + Mac (Mac job was cancelled on Actions; build locally if needed)
+- `desktop/` – Electron wrapper; `.github/workflows/release.yml` builds Windows + Mac (Mac job is cancelled by GitHub with no runner, so build the DMG locally and `gh release upload`; v0.3.1 has both installers)
 - `sw.js`, `manifest.webmanifest` – offline/PWA
 - `tests/run.js` – engine/CLI/setup/blackbox/preset tests (`node tests/run.js`, or `tests/jsc.js` without Node)
 
