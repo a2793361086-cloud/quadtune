@@ -131,4 +131,17 @@ assert.strictEqual(FPV.suggestRates({ propSize: 5, style: 'race', skill: 'experi
 const cl = FPV.buildChecklist({ quad: { cells: 3, bidir: 'unsure', cap: 'no' }, capacity: 500, setup: true, angle: true });
 assert(cl.length === 3 && cl[0].items.some((i) => /Remove the propellers/.test(i)) && cl[0].items.some((i) => /500 mAh/.test(i)));
 
+// --- every BNF preset is complete and produces a clamped, valid tune
+const seenIds = new Set();
+FPV.PRESETS.forEach((p) => {
+  assert(!seenIds.has(p.id), 'unique preset id ' + p.id); seenIds.add(p.id);
+  ['propSize', 'blades', 'cells', 'capacity', 'auw', 'kv', 'poles', 'frame', 'motors', 'props', 'mount', 'cap', 'bidir', 'style', 'skill'].forEach((k) => assert(p.fields[k] !== undefined, p.id + ' has ' + k));
+  assert(FPV.PROP_SIZES.some((s) => s.v === p.fields.propSize), p.id + ' prop size is a known option');
+  assert(p.specs && p.verify.length && p.sources.length && p.keepPorts === true, p.id + ' has specs/verify/sources');
+  const tp = FPV.computeTune({ ...p.fields, symptoms: [] });
+  tp.changes.forEach((c) => assert.notStrictEqual(FPV.clampSetting(c.name, c.value), null, p.id + ' ' + c.name));
+  assert(get(tp, 'd_roll') >= get(tp, 'd_min_roll'), p.id + ' D max >= D min');
+});
+assert(FPV.PRESETS.length >= 14, 'preset count');
+
 console.log('All tests passed.');

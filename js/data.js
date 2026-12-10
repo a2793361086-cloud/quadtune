@@ -213,6 +213,62 @@
       sources: [['Retailer listing (via search)', 'https://oscarliang.com/best-tiny-whoop/']],
       keepPorts: true,
     },
+    // ---- 85 mm 2S whoops (1103 11000KV, ~50 mm props) and a 3.5" cinewhoop ----
+    {
+      id: 'mobula8',
+      name: 'Happymodel Mobula8 (85 mm whoop, 2S)',
+      fields: { propSize: 2, blades: 3, cells: 2, hv: false, capacity: 550, auw: 72, kv: 11000, poles: 14, frame: 'ok', motors: 'new', props: 'good',
+        mount: 'hard', cap: 'no', bidir: 'unsure', style: 'freestyle', skill: 'beginner' },
+      specs: '85 mm · Gemfan Hurricane 52 mm 3-blade props · EX1103 11000KV motors · 1–2S AIO FC · ~43 g bare (analog), ~72 g with a 2S 550 mAh pack',
+      verify: [
+        'O4/HD versions weigh ~50 g or more bare, and the DJI O3 build is far heavier (82 g bare). Put your real flying weight in the weight field.',
+        'The battery holder is tight: only 2S 450/550/650 mAh packs are listed as fitting.',
+        'If you fly it on 1S, change the cells answer to 1.',
+        'ESC firmware is not stated. Set bidirectional DShot to Yes only if you know it is enabled.',
+      ],
+      sources: [['Oscar Liang Mobula8 O3 review', 'https://oscarliang.com/happymodel-mobula-8-dji-o3-whoop'], ['TinyWhoop listing', 'https://www.tinywhoop.com/products/mobula8-analog']],
+      keepPorts: true,
+    },
+    {
+      id: 'meteor85_2022',
+      name: 'BetaFPV Meteor85 (2022) (85 mm whoop, 2S)',
+      fields: { propSize: 2, blades: 2, cells: 2, hv: false, capacity: 450, auw: 71, kv: 11000, poles: 14, frame: 'ok', motors: 'new', props: 'good',
+        mount: 'hard', cap: 'no', bidir: 'unsure', style: 'freestyle', skill: 'beginner' },
+      specs: '85 mm · Gemfan 2015 2-blade props · 1103 11000KV motors · 1–2S 12A AIO FC · ~43.9 g bare, ~71 g with a 2S 450 mAh pack',
+      verify: [
+        'HD versions are heavier (48–53 g bare). Put your real flying weight in the weight field.',
+        'Battery weight is estimated (~27 g).',
+      ],
+      sources: [['BetaFPV product page', 'https://betafpv.com/collections/meteor-series/products/meteor85-brushless-whoop-quadcopter-2022']],
+      keepPorts: true,
+    },
+    {
+      id: 'beta85_pro2',
+      name: 'BetaFPV Beta85 Pro 2 (85 mm whoop, 2S)',
+      fields: { propSize: 2, blades: 4, cells: 2, hv: false, capacity: 300, auw: 60, kv: 11000, poles: 14, frame: 'ok', motors: 'new', props: 'good',
+        mount: 'hard', cap: 'no', bidir: 'unsure', style: 'freestyle', skill: 'beginner' },
+      specs: '85 mm · Gemfan 2020 4-blade props · 1103 11000KV motors · F4 1S 12A AIO FC · ~42 g bare, ~60 g with a 2S 300 mAh pack',
+      verify: [
+        'Listings disagree on the FC board (F4 1S vs 1–2S 12A). Check your product page.',
+        'Battery weight is estimated (~18 g). Put your real flying weight in the weight field.',
+      ],
+      sources: [['BetaFPV product page', 'https://betafpv.com/products/beta85-pro2-whoop-quadcopter-2s']],
+      keepPorts: true,
+    },
+    {
+      id: 'cinelog35_v2',
+      name: 'GEPRC Cinelog35 V2 (3.5" cinewhoop, 6S)',
+      fields: { propSize: 3.5, blades: 3, cells: 6, hv: false, capacity: 1100, auw: 430, kv: 2650, poles: 14, frame: 'rigid', motors: 'new', props: 'good',
+        mount: 'soft', cap: 'yes', bidir: 'unsure', style: 'cinematic', skill: 'experienced' },
+      specs: '142 mm 3.5" ducted frame · HQProp D90 3-blade props · SPEEDX2 2105.5 motors · 6S 1050–1300 mAh · ~264 g bare (analog) to ~286 g (HD O3), ~430 g with a 6S pack and camera',
+      verify: [
+        'Motor KV is reported as 2650 on most listings but 2150 in Oscar Liang\'s review. Check your motor sticker.',
+        'Weights differ by variant and what is counted (battery, camera). Put your real flying weight in the weight field.',
+        'ESC firmware is not stated. Set bidirectional DShot to Yes only if enabled.',
+      ],
+      sources: [['Oscar Liang review', 'https://oscarliang.com/geprc-cinelog35-v2/'], ['NewBeeDrone listing', 'https://newbeedrone.com/a/p/products/geprc-cinelog35-v2-analog-fpv-drone']],
+      keepPorts: true,
+    },
   ];
 
   const ENUM_FILTER =['PT1', 'BIQUAD', 'PT2', 'PT3'];

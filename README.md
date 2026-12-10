@@ -15,7 +15,11 @@ Open <http://localhost:8765> in desktop **Chrome or Edge** (needed for USB).
 ## Features
 
 - **Tune engine** – PIDs, feedforward, gyro/D-term filters, dynamic notch and RPM filter from prop size, cells, weight, KV, build quality, flying style and symptoms (hot motors, propwash…).
-- **BNF presets** – DarwinFPV Baby Ape Pro V3 so far (`FPV.PRESETS` in `js/data.js`). Presets tune only; they don't touch ports.
+- **BNF presets** – 14 ready-to-fly quads: Baby Ape Pro V3, Meteor75 Pro, Meteor65 Pro, Air65 II (Freestyle/Racing), Air75 II, Beta75 Pro, Beta85 Pro 2, Meteor85, Tinyhawk II, Mobula8, Cinelog25 V2, Cinelog35 V2, Nazgul Evoque F5 (`FPV.PRESETS` in `js/data.js`). Presets tune only; they don't touch ports. Specs come from retailer/review pages and each preset lists what to double-check.
+- **Stick rates** – pick a rates preset (beginner, whoop, cinematic, freestyle, racing); written into the `rateprofile` block, in place in your CLI.
+- **Pre-flight checklist** – personalised bench / first-flight / after-flight checklist in the result.
+- **Share links** – copy a link that restores your quad answers (never your CLI or API key).
+- **Offline / installable** – PWA with a service worker when served over http(s).
 - **UART wizard** – 630+ boards generated from the [Betaflight config repo](https://github.com/betaflight/config) with firmware default wiring hints. Detects UART conflicts.
 - **CLI patcher** – paste `diff all` and values are edited in place, with a before → after table.
 - **USB** – read `diff all` from the FC and send the patch with error checking (Web Serial). Nothing is saved until you confirm.
@@ -27,11 +31,11 @@ In step 3, load a CSV exported from Betaflight Blackbox Explorer (or made with `
 
 ## Desktop apps (macOS DMG, Windows installer)
 
-`desktop/` wraps the same web app in Electron with USB support. Builds run on GitHub Actions: push a tag like `v0.2.0` (or run the workflow manually) and the DMG and `.exe` are attached to the release. Builds are unsigned, so macOS needs right-click → Open the first time and Windows shows a SmartScreen "More info → Run anyway" prompt. Local build: `cd desktop && npm install && npm run dist:mac` (or `dist:win`).
+`desktop/` wraps the same web app in Electron with USB support. Builds run on GitHub Actions: push a tag like `v0.2.0` (or run the workflow manually) and the DMG and `.exe` are attached to the release. Builds are unsigned, so macOS needs right-click → Open the first time and Windows shows a SmartScreen "More info → Run anyway" prompt. Local build: `cd desktop && npm install && npm run dist:mac` (or `dist:win`). The Mac job on GitHub Actions was cancelled before getting a runner on the first tries, so if no DMG is attached to a release, build it locally on a Mac as above.
 
 ## Tests
 
-`tests/run.js` covers the engine, CLI patcher and setup (`node tests/run.js`).
+`tests/run.js` covers the engine, CLI patcher, setup, blackbox analysis, rates and every preset (`node tests/run.js`; CI runs it on every push). Without Node on macOS: `QT_DIR=$PWD osascript -l JavaScript tests/jsc.js`.
 
 ## Safety
 
