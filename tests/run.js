@@ -143,5 +143,11 @@ FPV.PRESETS.forEach((p) => {
   assert(get(tp, 'd_roll') >= get(tp, 'd_min_roll'), p.id + ' D max >= D min');
 });
 assert(FPV.PRESETS.length >= 14, 'preset count');
+FPV.PRESETS.forEach((p) => {
+  const w = FPV.computeTune({ ...p.fields, symptoms: [] }).warnings.filter((x) => /Check the (cell|weight)|dangerous|underpowered/.test(x));
+  assert.strictEqual(w.length, 0, p.id + ' triggers a sanity warning: ' + w.join(' / '));
+});
+assert(FPV.computeTune({ ...quad, cells: 2 }).warnings.some((x) => /underpowered/.test(x)), '5" on 2S warns');
+assert(FPV.computeTune({ ...quad, propSize: 1.6, cells: 4, auw: 30 }).warnings.some((x) => /dangerous/.test(x)), 'whoop on 4S warns');
 
 console.log('All tests passed.');

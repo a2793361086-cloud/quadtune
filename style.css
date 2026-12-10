@@ -51,3 +51,6 @@ footer{color:var(--mute);font-size:12px;padding-bottom:30px}
 
 .check-list{list-style:none;padding:0;margin:.3rem 0 1rem}.check-list li{margin:.35rem 0}.check-list label{display:flex;gap:.5rem;align-items:flex-start;cursor:pointer}
 #tab-check h4{margin:1rem 0 .2rem}
+
+#tab-changes{overflow-x:auto;-webkit-overflow-scrolling:touch}
+#tab-changes td.n{word-break:break-word}

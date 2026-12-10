@@ -155,6 +155,13 @@
     if (inp.frame === 'flexy') warnings.push('A flexy frame resonates and can cause oscillations. Check screws and arm play; consider a stiffer frame.');
     if (t > 1.5) warnings.push('Build is very noisy; D gain was reduced. Do a short, low hover first and feel the motors for heat.');
     if (inp.kv > 0 && inp.kv * cells * (inp.hv ? 3.85 : 3.7) * size > 270000) warnings.push('KV × voltage is very high for this prop size: expect hot motors and aggressive throttle response.');
+    // Combinations that are usually a wrong answer on the form
+    if (size >= 5 && cells <= 2) warnings.push(`A ${size}" quad on ${cells}S is badly underpowered. Check the battery cell count (most 5" quads use 4S–6S).`);
+    if (size >= 6 && cells <= 3) warnings.push(`${size}" props normally need 4S or more. Check the cell count.`);
+    if (size <= 1.6 && cells >= 3) warnings.push(`Tiny whoops run on 1S (some 2S). ${cells}S would be dangerous for these motors and ESC. Check the cell count.`);
+    if (size > 1.6 && size <= 2.5 && cells >= 5) warnings.push(`${cells}S is very high for ${size}" props. Check the cell count.`);
+    if (inp.auw > 0 && size <= 1.6 && inp.auw > 80) warnings.push(`${inp.auw} g is heavy for a tiny whoop. Check the weight (it is in grams).`);
+    if (inp.auw > 0 && size >= 5 && inp.auw < 150) warnings.push(`${inp.auw} g is very light for a ${size}" quad. Check the weight (it is in grams).`);
     if (inp.skill === 'beginner') notes.push('Beginner mode: P/D were reduced ~3–5% for forgiveness. Do a low hover test, land, and check motor temperature before real flying.');
     notes.push('First flight check: hover 20 s, land, touch the motors. If you cannot hold them, tick "Hot motors" and regenerate. Make sure props are OFF while testing on the bench.');
     return { changes: out, warnings, notes, summary: { t, score, noiseLabel, rpmOn } };
