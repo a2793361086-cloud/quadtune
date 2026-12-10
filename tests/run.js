@@ -246,4 +246,50 @@ assert(decDmg.ok === true || /damaged|trusted|little/.test(decDmg.error), 'corru
 assert(!FPV.bbl.decode(Uint8Array.from(Array.from('H Product:Blackbox\nH Data version:2\nxxxx', (c) => c.charCodeAt(0)))).ok, 'garbage .bbl refused');
 assert(!FPV.blackbox.analyzeBytes(Uint8Array.from([1, 2, 3, 4])).ok, 'tiny binary refused');
 
+// --- aux modes: never duplicate an existing mode, reuse free slots, treat 900-900 as empty
+const armOp = { t: 'aux', mode: 0, channel: 0, slot: 0, lo: 1700, hi: 2100, label: 'aux ARM', why: 'x' };
+const angOp = { t: 'aux', mode: 1, channel: 1, slot: 1, lo: 1700, hi: 2100, label: 'aux ANGLE', why: 'x' };
+const auxBase = '# Betaflight / STM32F405 (S405) 4.5.1\nset motor_pwm_protocol = DSHOT300\naux 3 0 4 1700 2100 0 0\naux 1 13 3 1700 2100 0 0\nsave\n';
+const a1 = FPV.cli.applyOps(auxBase, [armOp, angOp], { profile: 0 });
+assert(!/aux 0 0 0/.test(a1.text) && (a1.text.match(/^aux \d+ 0 /gm) || []).length === 1, 'existing ARM (slot 3, AUX5) is not duplicated');
+assert(a1.notes.some((n) => /already set on AUX5/.test(n)), 'tells the user ARM was left alone');
+assert(/^aux 0 1 1 1700 2100 0 0$/m.test(a1.text) && /^aux 1 13 3 /m.test(a1.text), 'ANGLE takes free slot 0; BEEPER in slot 1 untouched');
+const dumpAux = 'set motor_pwm_protocol = DSHOT300\naux 0 0 0 900 900 0 0\naux 1 0 0 900 900 0 0\nsave\n';
+const a2 = FPV.cli.applyOps(dumpAux, [armOp], { profile: 0 });
+assert(/^aux 0 0 0 1700 2100 0 0$/m.test(a2.text) && (a2.text.match(/^aux /gm) || []).length === 2, 'empty 900-900 placeholder is reused, not counted as ARM');
+assert(/aux 2 35 2 1700 2100 0 0/.test(FPV.buildSetup({ board: { uarts: [1] }, assignments: [], turtle: true }).ops.map((o) => `aux ${o.slot} ${o.mode} ${o.channel} ${o.lo} ${o.hi} 0 0`).join('\n')), 'turtle mode id 35 on AUX3');
+
+// --- the profile selected at `save` is the one we tuned (diff all ends with "restore original profile selection")
+const diffAll = ['# Betaflight / STM32F405 (S405) 4.5.1', 'set motor_pwm_protocol = DSHOT300', '', '# profile', 'profile 0', 'set p_roll = 45', '', 'profile 1', 'set p_roll = 40', '', '# restore original profile selection', 'profile 0', '', '# rateprofile', 'rateprofile 0', 'set roll_srate = 50', '', '# restore original rateprofile selection', 'rateprofile 0', '', '# save configuration', 'save'].join('\n');
+const lastSel = (txt, kind) => { const m = txt.split('\n').filter((l) => new RegExp('^' + kind + ' \\d+$').test(l.trim())); return m[m.length - 1]; };
+const pt = FPV.cli.applyOps(diffAll, [{ t: 'set', name: 'p_roll', value: '52', why: 'x' }], { profile: 1 });
+assert(/profile 1\nset p_roll = 52/.test(pt.text), 'edit lands in the profile 1 block');
+assert.strictEqual(lastSel(pt.text, 'profile'), 'profile 1', 'restore line now points at the tuned profile 1');
+assert.strictEqual(lastSel(FPV.cli.applyOps(diffAll, [{ t: 'set', name: 'p_roll', value: '52', why: 'x' }], { profile: 0 }).text, 'profile'), 'profile 0', 'tuning profile 0 keeps profile 0');
+const patch1 = FPV.cli.buildPatch([{ t: 'set', name: 'p_roll', value: '52', why: 'x' }], { profile: 1 });
+assert.strictEqual(lastSel(patch1, 'profile'), 'profile 1', 'patch also ends on the tuned profile');
+const multi = [{ t: 'set', name: 'p_roll', value: '50', why: 'x' }, { t: 'set', name: 'p_roll', value: '44', why: 'x', profile: 1 }, { t: 'set', name: 'p_roll', value: '58', why: 'x', profile: 2 }];
+const mp = FPV.cli.buildPatch(multi, { profile: 0, activeProfile: 0 });
+assert(/profile 1\nset p_roll = 44/.test(mp) && /profile 2\nset p_roll = 58/.test(mp), 'multi-profile patch writes profiles 2 and 3');
+assert.strictEqual(lastSel(mp, 'profile'), 'profile 0', 'multi-profile patch ends on the main profile, not the last one written');
+const mf = FPV.cli.applyOps(diffAll, multi, { profile: 0, activeProfile: 0 });
+assert(/profile 2\nset p_roll = 58/.test(mf.text) && lastSel(mf.text, 'profile') === 'profile 0', 'multi-profile full CLI ends on the main profile');
+assert(mf.changes.some((c) => c.name === 'p_roll [profile 3]'), 'changes table names the extra profiles');
+
+// --- rate curve matches Betaflight's Actual rates maths
+[0, 10, 30, 100].forEach((e) => { assert(Math.abs(FPV.actualRate(1, 100, 700, e) - 700) < 1e-9, 'full stick = max rate at expo ' + e); });
+assert.strictEqual(FPV.actualRate(0, 100, 700, 30), 0, 'centre stick = 0');
+assert(Math.abs(FPV.actualRate(-1, 100, 700, 30) + 700) < 1e-9, 'symmetric for negative stick');
+assert(Math.abs(FPV.actualRate(0.5, 150, 100, 20) - 75) < 1e-9, 'centre > max: linear, no stick-movement term');
+assert(FPV.actualRate(0.5, 100, 700, 0) < FPV.actualRate(0.5, 100, 700, 0) + 1 && FPV.actualRate(0.5, 100, 700, 50) < FPV.actualRate(0.5, 100, 700, 0), 'more expo = softer mid-stick');
+assert(/<svg/.test(FPV.rateCurveSvg(FPV.RATE_PRESETS[0])), 'rate curve renders');
+// --- smooth/sharp profile variants
+const variants = FPV.profileVariants({ ...quad, symptoms: [] }, 0);
+const vs = (n, idx) => Number(variants.find((o) => o.name === n && o.profile === idx).value);
+assert(variants.some((o) => o.name === 'profile_name' && o.profile === undefined && o.value === 'BALANCED'), 'main profile is named');
+assert(vs('p_roll', 1) < vs('p_roll', 2), 'smooth profile has lower P than sharp');
+assert(variants.every((o) => o.profile === undefined || [1, 2].includes(o.profile)), 'only the other two profiles are written');
+assert(variants.every((o) => FPV.scopeOf(o.name) === 'profile'), 'variants only touch profile-scoped settings');
+assert(FPV.profileVariants({ ...quad, symptoms: [] }, 2).some((o) => o.profile === 0) && FPV.profileVariants({ ...quad, symptoms: [] }, 2).some((o) => o.profile === 1), 'variants avoid the chosen profile');
+
 console.log('All tests passed.');

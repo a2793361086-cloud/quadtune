@@ -48,8 +48,12 @@
     ops.push({ t: 'set', name: 'vbat_max_cell_voltage', value: o.hv ? 435 : 420, why: o.hv ? 'LiHV battery' : 'Standard LiPo' });
     ops.push({ t: 'set', name: 'vbat_min_cell_voltage', value: 330, why: 'Battery empty threshold' });
     ops.push({ t: 'set', name: 'vbat_warning_cell_voltage', value: 350, why: 'Low-battery warning – land soon' });
-    if (o.arm) ops.push({ t: 'raw', prefix: 'aux 0 ', label: 'aux ARM', line: 'aux 0 0 0 1700 2100 0 0', why: 'Arm with AUX1 switch HIGH' });
-    if (o.angle) ops.push({ t: 'raw', prefix: 'aux 1 ', label: 'aux ANGLE', line: 'aux 1 1 1 1700 2100 0 0', why: 'Self-level (Angle) mode with AUX2 switch HIGH – ideal for learning' });
+    // Mode ids are Betaflight's permanent ids (ARM 0, ANGLE 1, BEEPER 13, FLIP OVER AFTER CRASH 35). AUXn = channel n-1.
+    const aux = (mode, channel, slot, label, why) => ops.push({ t: 'aux', mode, channel, slot, lo: 1700, hi: 2100, label, why });
+    if (o.arm) aux(0, 0, 0, 'aux ARM', 'Arm with AUX1 switch HIGH');
+    if (o.angle) aux(1, 1, 1, 'aux ANGLE', 'Self-level (Angle) mode with AUX2 switch HIGH – ideal for learning');
+    if (o.turtle) aux(35, 2, 2, 'aux TURTLE', 'Turtle mode (flip over after crash) with AUX3 switch HIGH. Only switch it on AFTER a crash, while disarmed.');
+    if (o.beeper) aux(13, 3, 3, 'aux BEEPER', 'Beeper (find a lost quad) with AUX4 switch HIGH');
     return { ops, warnings };
   }
 

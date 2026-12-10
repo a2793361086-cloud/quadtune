@@ -37,6 +37,40 @@
     return Array.from(out);
   };
 
+  // Smooth / Sharp variants for the other two PID profiles (only profile-scoped settings differ; filters are global).
+  FPV.profileVariants = function (q, mainIdx) {
+    const others = [0, 1, 2].filter((i) => i !== mainIdx);
+    const ops = [{ t: 'set', name: 'profile_name', value: 'BALANCED', why: 'Names your main tune so you can tell the profiles apart' }];
+    [
+      { idx: others[0], name: 'SMOOTH', inp: Object.assign({}, q, { style: 'cinematic', skill: 'beginner' }), why: 'Smooth profile (gentler P/D/feedforward)' },
+      { idx: others[1], name: 'SHARP', inp: Object.assign({}, q, { style: 'race', skill: 'experienced' }), why: 'Sharp profile (crisper, more feedforward)' },
+    ].forEach((v) => {
+      FPV.computeTune(v.inp).changes.filter((c) => FPV.scopeOf(c.name) === 'profile')
+        .forEach((c) => ops.push({ t: 'set', name: c.name, value: c.value, why: v.why, profile: v.idx }));
+      ops.push({ t: 'set', name: 'profile_name', value: v.name, why: 'Profile name', profile: v.idx });
+    });
+    return ops;
+  };
+
+  // Betaflight "Actual" rates (same maths as the firmware's applyActualRates). x = stick 0..1, result = deg/s.
+  FPV.actualRate = function (x, center, max, expo) {
+    const e = expo / 100, a = Math.abs(x);
+    const curve = a * (Math.pow(x, 5) * e + x * (1 - e));
+    return x * center + Math.max(0, max - center) * curve;
+  };
+  FPV.rateCurveSvg = function (r) {
+    const W = 260, H = 130, top = Math.max(r.max, 100);
+    const pts = [];
+    for (let i = 0; i <= 40; i++) { const x = i / 40; pts.push(`${(x * W).toFixed(1)},${(H - (FPV.actualRate(x, r.center, r.max, r.expo) / top) * (H - 12)).toFixed(1)}`); }
+    const lin = `0,${H} ${W},${(H - ((r.max / top) * (H - 12))).toFixed(1)}`;
+    return `<svg viewBox="0 0 ${W} ${H + 18}" width="100%" style="max-width:340px" role="img" aria-label="Stick rate curve">` +
+      `<rect x="0" y="0" width="${W}" height="${H}" fill="none" stroke="currentColor" opacity=".25"/>` +
+      `<polyline points="${lin}" fill="none" stroke="currentColor" opacity=".25" stroke-dasharray="4 4"/>` +
+      `<polyline points="${pts.join(' ')}" fill="none" stroke="var(--acc)" stroke-width="2.5"/>` +
+      `<text x="2" y="${H + 13}" font-size="10" fill="currentColor" opacity=".7">stick centre</text>` +
+      `<text x="${W - 2}" y="${H + 13}" font-size="10" text-anchor="end" fill="currentColor" opacity=".7">full stick: ${r.max}°/s</text></svg>`;
+  };
+
   // Which rate preset suits a quad (used to pre-select the dropdown).
   FPV.suggestRates = function (q) {
     if (q.skill === 'beginner' && q.propSize > 2) return 'beginner';

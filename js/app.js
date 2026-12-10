@@ -25,6 +25,12 @@
   g('rates').insertAdjacentHTML('beforeend', FPV.RATE_PRESETS.map((r) => `<option value="${r.id}">${esc(r.name)}</option>`).join(''));
   g('preset').addEventListener('change', () => { if (g('preset').value) g('rates').value = ''; }); // BNFs ship with rates
 
+  const drawRates = () => {
+    const r = FPV.RATE_PRESETS.find((x) => x.id === g('rates').value);
+    g('ratesChart').innerHTML = r ? FPV.rateCurveSvg(r) + `<br>Full stick = one flip/roll in about ${(360 / r.max).toFixed(1)} s. Centre feel ${r.center}°/s, expo ${r.expo}%.` : '';
+  };
+  g('rates').addEventListener('change', drawRates);
+
   // ---------- navigation
   function go(n) {
     if (n === 2) {
@@ -121,11 +127,12 @@
       S.warnings.push(...r.warnings); S.notes.push(...r.notes); S.summary = r.summary;
     }
     if (g('doSetup').checked) {
-      const s = FPV.buildSetup({ board: board(), assignments: assignments(), clearUnassigned: g('clearUnassigned').checked, hv: q.hv, arm: g('armSw').checked, angle: g('angleSw').checked });
+      const s = FPV.buildSetup({ board: board(), assignments: assignments(), clearUnassigned: g('clearUnassigned').checked, hv: q.hv, arm: g('armSw').checked, angle: g('angleSw').checked, turtle: g('turtleSw').checked, beeper: g('beeperSw').checked });
       s.ops.forEach((o) => { if (!(o.t === 'set' && S.baseOps.some((b) => b.t === 'set' && b.name === o.name))) S.baseOps.push(o); });
       S.warnings.push(...s.warnings);
     }
     if (g('rates').value) S.baseOps.push(...FPV.ratesOps(g('rates').value));
+    if (g('multiProfile').checked && g('doTune').checked) S.baseOps.push(...FPV.profileVariants(q, +g('profile').value));
     S.setupOn = g('doSetup').checked; S.angleOn = g('angleSw').checked;
     if (q.capacity > 0 && !S.baseOps.some((o) => o.name === 'battery_capacity'))
       S.baseOps.push({ t: 'set', name: 'battery_capacity', value: Math.round(q.capacity), why: 'Lets the OSD show mAh used and a battery gauge' });
@@ -154,7 +161,8 @@
     const hasCli = !!g('cli').value.trim();
     let changes, full = '';
     const patch = FPV.cli.buildPatch(ops, { profile, rateProfile: 0 });
-    if (hasCli) { const r = FPV.cli.applyOps(g('cli').value, ops, { profile, rateProfile: 0 }); changes = r.changes; full = r.text; }
+    let cliNotes = [];
+    if (hasCli) { const r = FPV.cli.applyOps(g('cli').value, ops, { profile, rateProfile: 0 }); changes = r.changes; full = r.text; cliNotes = r.notes || []; }
     else changes = ops.map((o) => describe(o));
     g('patchOut').value = patch;
     g('fullOut').value = full;
@@ -164,7 +172,11 @@
     if (S.summary) k.push(`<div class="kpi"><small>Build noise</small><b>${S.summary.noiseLabel}</b></div><div class="kpi"><small>RPM filter</small><b>${S.summary.rpmOn ? 'ON' : 'OFF'}</b></div>`);
     k.push(`<div class="kpi"><small>Settings ${hasCli ? 'changed' : 'to apply'}</small><b>${changes.length}</b></div>`);
     const warn = S.warnings.length ? `<div class="warn"><b>Check these</b><ul>${S.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : '';
-    const notes = S.notes.length ? `<ul class="hint">${S.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : '';
+    const extra = cliNotes.slice();
+    if (!hasCli && ops.some((o) => o.t === 'aux')) extra.push('No CLI pasted: if your flight controller already has an arm or angle switch, this patch adds a second one. Paste `diff all` (or read it over USB) first to avoid that.');
+    if (ops.some((o) => o.t === 'set' && FPV.scopeOf(o.name) === 'profile')) extra.push(`After saving, the quad starts on PID profile ${profile + 1}${ops.some((o) => o.profile !== undefined) ? ' (Balanced). The Smooth and Sharp variants are in the other two profiles.' : '.'}`);
+    const allNotes = S.notes.concat(extra);
+    const notes = allNotes.length ? `<ul class="hint">${allNotes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : '';
     g('summary').innerHTML = `<div class="kpis">${k.join('')}</div>${warn}${notes}`;
 
     renderChecklist();

@@ -17,7 +17,7 @@
       if ((m = t.match(/^#\s*Betaflight\s*\/.*?(\d+\.\d+\.\d+)/i))) version = m[1];
       if ((m = t.match(/^board_name\s+(\S+)/i))) board = m[1];
       if ((m = t.match(/^profile\s+(\d+)$/i))) { scope = 'profile:' + m[1]; Object.assign(o, { kind: 'profile', scope, n: +m[1] }); }
-      else if ((m = t.match(/^rateprofile\s+(\d+)$/i))) { scope = 'rateprofile:' + m[1]; Object.assign(o, { kind: 'rateprofile', scope }); }
+      else if ((m = t.match(/^rateprofile\s+(\d+)$/i))) { scope = 'rateprofile:' + m[1]; Object.assign(o, { kind: 'rateprofile', scope, n: +m[1] }); }
       else if ((m = t.match(/^set\s+(\w+)\s*=\s*(.*)$/i))) Object.assign(o, { kind: 'set', name: m[1].toLowerCase(), value: m[2].trim() });
       else if ((m = t.match(/^feature\s+(-?)(\w+)/i))) Object.assign(o, { kind: 'feature', name: m[2].toUpperCase(), on: !m[1] });
       else if ((m = t.match(/^serial\s+(\d+)\s+/i))) Object.assign(o, { kind: 'serial', id: +m[1] });
@@ -34,7 +34,7 @@
     opt = opt || {};
     const P = opt.profile || 0, RP = opt.rateProfile || 0;
     const lines = String(text || '').replace(/\r/g, '').split('\n');
-    const changes = [];
+    const changes = [], notes = [];
 
     const trimmedEnd = () => { let e = lines.length; while (e > 0 && lines[e - 1].trim() === '') e--; return e; };
     const backOver = (i) => { while (i > 0 && isCommentOrBlank(lines[i - 1])) i--; return i; };
@@ -56,17 +56,18 @@
         const sc = FPV.scopeOf(name);
         const inBlock = sc !== 'master';
         const kind = sc === 'rateprofile' ? 'rateprofile' : 'profile';
-        const idx = sc === 'rateprofile' ? RP : P;
+        const idx = sc === 'rateprofile' ? RP : op.profile !== undefined ? op.profile : P;
+        const label = sc === 'profile' && idx !== P ? `${name} [profile ${idx + 1}]` : name;
         const wanted = inBlock ? kind + ':' + idx : 'master';
         const i = p.lines.findIndex((l) => l.kind === 'set' && l.name === name && l.scope === wanted);
         const line = `set ${name} = ${val}`;
         if (i >= 0) {
           if (p.lines[i].value.toLowerCase() !== val.toLowerCase()) {
-            changes.push({ name, before: p.lines[i].value, after: val, why: op.why, ai: op.ai });
+            changes.push({ name: label, before: p.lines[i].value, after: val, why: op.why, ai: op.ai });
             lines[i] = line;
           }
         } else {
-          changes.push({ name, before: null, after: val, why: op.why, ai: op.ai });
+          changes.push({ name: label, before: null, after: val, why: op.why, ai: op.ai });
           if (!inBlock) lines.splice(masterInsert(p), 0, line);
           else {
             const h = p.lines.findIndex((l) => l.kind === kind && l.scope === kind + ':' + idx);
@@ -96,6 +97,28 @@
           changes.push({ name: 'serial ' + op.id, before: null, after: op.line, why: op.why });
           lines.splice(masterInsert(p), 0, op.line);
         }
+      } else if (op.t === 'aux') {
+        // Betaflight ORs every range given to one mode, so never add a second ARM/ANGLE/... line.
+        const rows = [];
+        p.lines.forEach((l, i) => {
+          const m = l.raw.trim().match(/^aux\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)/i);
+          if (m) rows.push({ i, slot: +m[1], mode: +m[2], ch: +m[3], lo: +m[4], hi: +m[5] });
+        });
+        const active = rows.filter((r) => r.hi > r.lo); // a zero-width range is an unused slot in a `dump`
+        const have = active.find((r) => r.mode === op.mode);
+        if (have) notes.push(`${op.label} is already set on AUX${have.ch + 1} in your CLI, so it was left alone.`);
+        else {
+          const used = new Set(active.map((r) => r.slot));
+          let slot = 0;
+          while (used.has(slot) && slot < 20) slot++;
+          if (slot >= 20) notes.push(`No free mode slot for ${op.label}.`);
+          else {
+            const line = `aux ${slot} ${op.mode} ${op.channel} ${op.lo} ${op.hi} 0 0`;
+            const placeholder = rows.find((r) => r.slot === slot);
+            changes.push({ name: op.label, before: null, after: line, why: op.why });
+            if (placeholder) lines[placeholder.i] = line; else lines.splice(masterInsert(p), 0, line);
+          }
+        }
       } else if (op.t === 'raw') {
         const i = p.lines.findIndex((l) => l.raw.startsWith(op.prefix));
         if (i >= 0) {
@@ -106,8 +129,24 @@
         }
       }
     }
+    // Whatever profile is selected when `save` runs is what the quad boots into. A real `diff all` ends with
+    // "restore original profile selection" lines, so point those at the profile we tuned (or add them).
+    const touches = (sc) => ops.some((o) => o.t === 'set' && FPV.scopeOf(o.name.toLowerCase()) === sc);
+    const finalSelect = (kind, idx) => {
+      const p = parse(lines.join('\n'));
+      let last = -1;
+      p.lines.forEach((l, i) => { if (l.kind === kind) last = i; });
+      const saveAt = () => { const s = p.lines.findIndex((l) => l.kind === 'save' || l.kind === 'batchend'); return s < 0 ? trimmedEnd() : backOver(s); };
+      if (last < 0) { lines.splice(saveAt(), 0, `${kind} ${idx}`); return; }
+      if (p.lines[last].n === idx) return;
+      const setsAfter = p.lines.some((l, i) => i > last && l.kind === 'set' && l.scope.startsWith(kind + ':'));
+      if (setsAfter) lines.splice(saveAt(), 0, `${kind} ${idx}`);
+      else lines[last] = `${kind} ${idx}`;
+    };
+    if (touches('profile')) finalSelect('profile', opt.activeProfile !== undefined ? opt.activeProfile : P);
+    if (touches('rateprofile')) finalSelect('rateprofile', RP);
     if (!lines.some((l) => /^save\s*$/i.test(l.trim()))) lines.push('', 'save');
-    return { text: lines.join('\n'), changes };
+    return { text: lines.join('\n'), changes, notes };
   }
 
   // A standalone script with only our changes – safest thing for a beginner to paste.
@@ -117,11 +156,16 @@
     const by = (t) => ops.filter((o) => o.t === t);
     by('feature').forEach((o) => out.push(`feature ${o.on ? '' : '-'}${o.name}`));
     by('serial').forEach((o) => out.push(o.line));
+    by('aux').forEach((o) => out.push(`aux ${o.slot} ${o.mode} ${o.channel} ${o.lo} ${o.hi} 0 0`));
     by('raw').forEach((o) => out.push(o.line));
     const sets = by('set');
     sets.filter((o) => FPV.scopeOf(o.name) === 'master').forEach((o) => out.push(`set ${o.name} = ${o.value}`));
     const prof = sets.filter((o) => FPV.scopeOf(o.name) === 'profile');
-    if (prof.length) { out.push('', `profile ${P}`); prof.forEach((o) => out.push(`set ${o.name} = ${o.value}`)); }
+    const idxs = [...new Set(prof.map((o) => (o.profile !== undefined ? o.profile : P)))].sort((a, b) => a - b);
+    idxs.forEach((n) => { out.push('', `profile ${n}`); prof.filter((o) => (o.profile !== undefined ? o.profile : P) === n).forEach((o) => out.push(`set ${o.name} = ${o.value}`)); });
+    // the last profile selected before `save` is the one the quad boots into
+    const active = opt && opt.activeProfile !== undefined ? opt.activeProfile : P;
+    if (idxs.length && idxs[idxs.length - 1] !== active) out.push('', `profile ${active}`);
     const rate = sets.filter((o) => FPV.scopeOf(o.name) === 'rateprofile');
     if (rate.length) { out.push('', `rateprofile ${RP}`); rate.forEach((o) => out.push(`set ${o.name} = ${o.value}`)); }
     out.push('', 'save');
