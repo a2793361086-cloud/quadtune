@@ -1,0 +1,60 @@
+// Beginner extras: stick-rate presets and a personalised pre-flight checklist.
+(function (root) {
+  const FPV = (root.FPV = root.FPV || {});
+
+  // "Actual" rates: rc_rate = centre sensitivity (deg/s) / 10, srate = max rate (deg/s) / 10, expo in percent.
+  FPV.RATE_PRESETS = [
+    { id: 'beginner', name: 'Beginner – gentle (centre 70°/s, max 400°/s)', center: 70, max: 400, expo: 20 },
+    { id: 'whoop', name: 'Tiny whoop – indoor (centre 100°/s, max 600°/s)', center: 100, max: 600, expo: 10 },
+    { id: 'cinematic', name: 'Cinematic – smooth (centre 50°/s, max 300°/s)', center: 50, max: 300, expo: 30 },
+    { id: 'freestyle', name: 'Freestyle (centre 100°/s, max 700°/s)', center: 100, max: 700, expo: 10 },
+    { id: 'race', name: 'Racing – fast (centre 150°/s, max 800°/s)', center: 150, max: 800, expo: 0 },
+  ];
+
+  FPV.ratesOps = function (id) {
+    const r = FPV.RATE_PRESETS.find((x) => x.id === id);
+    if (!r) return [];
+    const why = (axis) => `${r.name.split(' (')[0]} stick feel (${axis})`;
+    const ops = [{ t: 'set', name: 'rates_type', value: 'ACTUAL', why: 'Rates shown in real degrees per second' }];
+    ['roll', 'pitch', 'yaw'].forEach((a) => {
+      ops.push({ t: 'set', name: `${a}_rc_rate`, value: Math.round(r.center / 10), why: why(a) });
+      ops.push({ t: 'set', name: `${a}_srate`, value: Math.round(r.max / 10), why: why(a) });
+      ops.push({ t: 'set', name: `${a}_expo`, value: r.expo, why: why(a) });
+    });
+    return ops;
+  };
+
+  // Which rate preset suits a quad (used to pre-select the dropdown).
+  FPV.suggestRates = function (q) {
+    if (q.skill === 'beginner' && q.propSize > 2) return 'beginner';
+    if (q.propSize <= 1.6) return 'whoop';
+    return { race: 'race', cinematic: 'cinematic', longrange: 'cinematic' }[q.style] || 'freestyle';
+  };
+
+  // Checklist items: {text, why?} grouped by phase. Built from the user's own answers.
+  FPV.buildChecklist = function (o) {
+    const q = o.quad || {}, L = { bench: [], first: [], after: [] };
+    L.bench.push('Remove the propellers. Keep them off until every item in this section is done.');
+    if (o.setup) L.bench.push('Plug in by USB, open Betaflight Configurator, and check the Ports tab matches what you wired (receiver UART set to Serial RX).');
+    L.bench.push('Receiver tab: move each stick and confirm the bars move the right way (Roll right = right, Pitch up = up, Yaw right = right, Throttle up = up).');
+    L.bench.push('Modes tab: flip your arm switch and check the ARM bar lights up. If you used our setup it is AUX1 high.');
+    if (o.angle) L.bench.push('Flip AUX2 and check ANGLE (self-level) lights up. Fly your first packs in Angle.');
+    L.bench.push('Motors tab (props OFF, slider at lowest): spin each motor and check it turns the way the arrows in the diagram show. If one is backwards, reverse it in the ESC configurator (Bluejay/BLHeli) or swap two of its three wires.');
+    L.bench.push('Set failsafe: turn off your radio with the quad on the bench and props off. The motors must stop. Test this every time you change receiver settings.');
+    L.bench.push(`Check battery voltage reads correctly in the OSD/Configurator for ${q.cells || '?'}S${o.capacity ? ' and capacity set to ' + o.capacity + ' mAh' : ''}.`);
+    if (q.bidir === 'unsure') L.bench.push('Not sure about bidirectional DShot? Check your ESC firmware (Bluejay / AM32 / BLHeli_32 support it, BLHeli_S stock does not). Then set the "Bidirectional DShot" answer here and regenerate for a cleaner tune.');
+    if (q.cap === 'no' && (q.cells || 0) >= 4) L.bench.push('No capacitor on the battery lead? Add a low-ESR capacitor to the ESC power pads to protect the ESC from voltage spikes.');
+    L.first.push('Take the quad outside to an open area, put props on the right motors (check the prop direction diagram).');
+    L.first.push('Arm in Angle mode, hover at knee height for 10–20 seconds, then land and check every motor and the ESC by touch. Warm is fine, too hot to hold means stop.');
+    L.first.push('Listen for buzzing or see jitter: if it twitches or vibrates, land immediately. Come back, tick "Fast oscillations" and regenerate.');
+    L.first.push('Test the failsafe outdoors once at low height over grass: switch the radio off and confirm the quad disarms.');
+    L.after.push('Fly a full pack in Angle mode, then try Acro in a big open field.');
+    L.after.push('Enable blackbox, fly 30+ seconds, export the CSV from Blackbox Explorer and load it into QuadTune to refine the tune.');
+    L.after.push('Save a backup: Betaflight CLI > `diff all` > copy to a file.');
+    return [
+      { title: 'On the bench (props OFF)', items: L.bench },
+      { title: 'First flight', items: L.first },
+      { title: 'After you fly', items: L.after },
+    ];
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -21,8 +21,16 @@
       `<span class="hint">Your quad already has its receiver and ports set up, so "Configure ports" is turned off – we only tune. Paste your current <code>diff all</code> in step 3 so your settings are kept. Specs from: ${p.sources.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${esc(n)}</a>`).join(', ')}.</span>`;
   };
 
+  // ---------- stick rates
+  g('rates').insertAdjacentHTML('beforeend', FPV.RATE_PRESETS.map((r) => `<option value="${r.id}">${esc(r.name)}</option>`).join(''));
+  g('preset').addEventListener('change', () => { if (g('preset').value) g('rates').value = ''; }); // BNFs ship with rates
+
   // ---------- navigation
   function go(n) {
+    if (n === 2) {
+      const sug = FPV.RATE_PRESETS.find((r) => r.id === FPV.suggestRates({ propSize: +g('propSize').value, style: g('style').value, skill: g('skill').value }));
+      g('ratesHint').textContent = sug ? `suggested: ${sug.name.split(' (')[0]}` : '';
+    }
     [1, 2, 3, 4].forEach((i) => (g('step' + i).hidden = i !== n));
     $$('#steps button').forEach((b) => b.classList.toggle('on', +b.dataset.go === n));
     window.scrollTo(0, 0);
@@ -116,6 +124,8 @@
       s.ops.forEach((o) => { if (!(o.t === 'set' && S.baseOps.some((b) => b.t === 'set' && b.name === o.name))) S.baseOps.push(o); });
       S.warnings.push(...s.warnings);
     }
+    if (g('rates').value) S.baseOps.push(...FPV.ratesOps(g('rates').value));
+    S.setupOn = g('doSetup').checked; S.angleOn = g('angleSw').checked;
     if (q.capacity > 0 && !S.baseOps.some((o) => o.name === 'battery_capacity'))
       S.baseOps.push({ t: 'set', name: 'battery_capacity', value: Math.round(q.capacity), why: 'Lets the OSD show mAh used and a battery gauge' });
     if (g('cli').value.trim()) {
@@ -139,8 +149,8 @@
     const profile = +g('profile').value;
     const hasCli = !!g('cli').value.trim();
     let changes, full = '';
-    const patch = FPV.cli.buildPatch(ops, { profile });
-    if (hasCli) { const r = FPV.cli.applyOps(g('cli').value, ops, { profile }); changes = r.changes; full = r.text; }
+    const patch = FPV.cli.buildPatch(ops, { profile, rateProfile: 0 });
+    if (hasCli) { const r = FPV.cli.applyOps(g('cli').value, ops, { profile, rateProfile: 0 }); changes = r.changes; full = r.text; }
     else changes = ops.map((o) => describe(o));
     g('patchOut').value = patch;
     g('fullOut').value = full;
@@ -153,10 +163,16 @@
     const notes = S.notes.length ? `<ul class="hint">${S.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : '';
     g('summary').innerHTML = `<div class="kpis">${k.join('')}</div>${warn}${notes}`;
 
+    renderChecklist();
     g('tab-changes').innerHTML = changes.length
       ? `<table><tr><th>Setting</th><th>Before → After</th><th>Why</th></tr>${changes.map((c) =>
           `<tr><td class="n">${esc(c.name)}${c.ai ? '<span class="badge">AI</span>' : ''}</td><td class="arrow">${c.before == null ? '<span class="hint">new</span>' : esc(c.before)} → <b>${esc(c.after)}</b></td><td>${esc(c.why || '')}</td></tr>`).join('')}</table>`
       : '<p>Nothing to change – your CLI already matches this tune. 🎉</p>';
+  }
+  function renderChecklist() {
+    const q = S.quad || {};
+    const list = FPV.buildChecklist({ quad: q, capacity: q.capacity, setup: S.setupOn, angle: S.angleOn });
+    g('tab-check').innerHTML = list.map((sec) => `<h4>${esc(sec.title)}</h4><ul class="check-list">${sec.items.map((i) => `<li><label><input type="checkbox"> ${esc(i)}</label></li>`).join('')}</ul>`).join('');
   }
   function describe(o) {
     if (o.t === 'set') return { name: o.name, before: null, after: o.value, why: o.why, ai: o.ai };
@@ -167,7 +183,7 @@
   // ---------- tabs, copy, download
   $$('.tabs button').forEach((b) => (b.onclick = () => {
     $$('.tabs button').forEach((x) => x.classList.toggle('on', x === b));
-    ['changes', 'patch', 'full', 'how'].forEach((t) => (g('tab-' + t).hidden = t !== b.dataset.tab));
+    ['changes', 'patch', 'full', 'check', 'how'].forEach((t) => (g('tab-' + t).hidden = t !== b.dataset.tab));
   }));
   $$('[data-copy]').forEach((b) => (b.onclick = async () => {
     const t = g(b.dataset.copy); t.select();
@@ -179,6 +195,31 @@
     a.href = URL.createObjectURL(new Blob([g(b.dataset.dl).value], { type: 'text/plain' }));
     a.download = b.dataset.name; a.click();
   }));
+
+  // ---------- share / restore setup via link (quad inputs only, never your CLI)
+  const SHARE_IDS = ['propSize', 'blades', 'cells', 'capacity', 'hv', 'auw', 'kv', 'poles', 'style', 'skill', 'frame', 'motors', 'props', 'mount', 'cap', 'bidir', 'rates'];
+  const collectShare = () => {
+    const o = {};
+    SHARE_IDS.forEach((id) => { o[id] = g(id).type === 'checkbox' ? g(id).checked : g(id).value; });
+    o.sym = $$('[name=sym]:checked').map((x) => x.value);
+    return o;
+  };
+  const applyShare = (o) => {
+    SHARE_IDS.forEach((id) => { if (id in o && g(id)) { if (g(id).type === 'checkbox') g(id).checked = !!o[id]; else g(id).value = o[id]; } });
+    $$('[name=sym]').forEach((x) => (x.checked = (o.sym || []).includes(x.value)));
+  };
+  g('shareLink').onclick = async () => {
+    const url = location.href.split('#')[0] + '#q=' + encodeURIComponent(btoa(JSON.stringify(collectShare())));
+    try { await navigator.clipboard.writeText(url); g('shareInfo').textContent = 'Link copied. Anyone opening it gets these quad answers (no CLI, no key).'; }
+    catch (e) { g('shareInfo').textContent = url; }
+  };
+  try {
+    const m = location.hash.match(/^#q=(.+)$/);
+    if (m) applyShare(JSON.parse(atob(decodeURIComponent(m[1]))));
+  } catch (e) { /* bad link: ignore */ }
+
+  // ---------- offline / installable
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
 
   // ---------- USB (Web Serial)
   const usb = FPV.serial;

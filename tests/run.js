@@ -1,6 +1,6 @@
 // Run: node tests/run.js
 const path = require('path');
-['boards', 'data', 'cli', 'blackbox', 'tune', 'setup'].forEach((f) => require(path.join(__dirname, '..', 'js', f + '.js')));
+['boards', 'data', 'cli', 'blackbox', 'tune', 'setup', 'extras'].forEach((f) => require(path.join(__dirname, '..', 'js', f + '.js')));
 const assert = require('assert');
 const FPV = globalThis.FPV;
 
@@ -111,5 +111,24 @@ assert(!FPV.blackbox.analyze('a,b,c\n1,2,3\n' + 'x'.repeat(300)).ok, 'bad csv re
 const tn = FPV.computeTune({ ...quad, noiseT: 2 });
 assert(get(tn, 'gyro_lpf1_dyn_min_hz') < get(t, 'gyro_lpf1_dyn_min_hz'), 'measured high noise => lower gyro filter');
 assert(tn.notes.some((x) => /Blackbox/.test(x)));
+
+// --- stick rates + rateprofile patching + checklist
+const rops = FPV.ratesOps('freestyle');
+assert(rops.some((o) => o.name === 'roll_srate' && o.value === 70) && rops.some((o) => o.name === 'rates_type' && o.value === 'ACTUAL'));
+assert.strictEqual(FPV.scopeOf('roll_srate'), 'rateprofile');
+assert.strictEqual(FPV.scopeOf('p_roll'), 'profile');
+assert.strictEqual(FPV.scopeOf('motor_pwm_protocol'), 'master');
+const rpatch = FPV.cli.buildPatch(rops, { profile: 0, rateProfile: 0 });
+assert(/rateprofile 0\nset rates_type = ACTUAL\nset roll_rc_rate = 10/.test(rpatch), 'rate block in patch');
+const rdump = '# Betaflight / STM32F405 (S405) 4.5.1\nset motor_pwm_protocol = DSHOT300\nprofile 0\nset p_roll = 45\nrateprofile 0\nset roll_srate = 50\nset roll_expo = 0\nsave\n';
+const rr = FPV.cli.applyOps(rdump, rops, { profile: 0, rateProfile: 0 });
+assert(/set roll_srate = 70/.test(rr.text) && !/set roll_srate = 50/.test(rr.text), 'existing rate edited in place');
+assert(/rateprofile 0[\s\S]*set pitch_srate = 70[\s\S]*save/.test(rr.text), 'new rate lines go inside rateprofile block');
+assert(rr.text.indexOf('set pitch_srate') > rr.text.indexOf('rateprofile 0'), 'rate line after its header');
+assert(!/profile 0[\s\S]*set roll_rc_rate[\s\S]*rateprofile 0/.test(rr.text.replace(/rateprofile 0[\s\S]*/, '')), 'no rate lines in PID profile block');
+assert.strictEqual(FPV.suggestRates({ propSize: 1.6, style: 'freestyle', skill: 'beginner' }), 'whoop');
+assert.strictEqual(FPV.suggestRates({ propSize: 5, style: 'race', skill: 'experienced' }), 'race');
+const cl = FPV.buildChecklist({ quad: { cells: 3, bidir: 'unsure', cap: 'no' }, capacity: 500, setup: true, angle: true });
+assert(cl.length === 3 && cl[0].items.some((i) => /Remove the propellers/.test(i)) && cl[0].items.some((i) => /500 mAh/.test(i)));
 
 console.log('All tests passed.');

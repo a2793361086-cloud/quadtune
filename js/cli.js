@@ -4,7 +4,9 @@
 
   // Settings that live inside a PID profile block (everything else is global "master").
   const PROFILE_KEY = /^(?:[pidf]_(?:roll|pitch|yaw)|d_min_\w+|d_max_\w+|dterm_\w+|feedforward_\w+|anti_gravity_\w+|iterm_\w+|simplified_(?!gyro)\w+|tpa_\w+|vbat_sag_compensation|dyn_idle_\w+|throttle_boost\w*|motor_output_limit|thrust_linear|abs_control_gain|use_integrated_yaw|crash_recovery\w*|auto_profile_cell_count|profile_name)$/;
-  FPV.scopeOf = (name) => (PROFILE_KEY.test(name) ? 'profile' : 'master');
+  // Stick-rate settings live in a "rateprofile" block.
+  const RATE_KEY = /^(?:rates_type|(?:roll|pitch|yaw)_(?:rc_rate|expo|srate|rate_limit)|thr_mid|thr_expo|throttle_limit_\w+|rate_profile_name)$/;
+  FPV.scopeOf = (name) => (RATE_KEY.test(name) ? 'rateprofile' : PROFILE_KEY.test(name) ? 'profile' : 'master');
 
   function parse(text) {
     const rows = String(text || '').replace(/\r/g, '').split('\n');
@@ -30,7 +32,7 @@
 
   function applyOps(text, ops, opt) {
     opt = opt || {};
-    const P = opt.profile || 0;
+    const P = opt.profile || 0, RP = opt.rateProfile || 0;
     const lines = String(text || '').replace(/\r/g, '').split('\n');
     const changes = [];
 
@@ -51,8 +53,11 @@
       if (op.t === 'set') {
         const name = op.name.toLowerCase();
         const val = String(op.value);
-        const inProfile = FPV.scopeOf(name) === 'profile';
-        const wanted = inProfile ? 'profile:' + P : 'master';
+        const sc = FPV.scopeOf(name);
+        const inBlock = sc !== 'master';
+        const kind = sc === 'rateprofile' ? 'rateprofile' : 'profile';
+        const idx = sc === 'rateprofile' ? RP : P;
+        const wanted = inBlock ? kind + ':' + idx : 'master';
         const i = p.lines.findIndex((l) => l.kind === 'set' && l.name === name && l.scope === wanted);
         const line = `set ${name} = ${val}`;
         if (i >= 0) {
@@ -62,10 +67,10 @@
           }
         } else {
           changes.push({ name, before: null, after: val, why: op.why, ai: op.ai });
-          if (!inProfile) lines.splice(masterInsert(p), 0, line);
+          if (!inBlock) lines.splice(masterInsert(p), 0, line);
           else {
-            const h = p.lines.findIndex((l) => l.kind === 'profile' && l.n === P);
-            if (h < 0) lines.splice(endIndex(p), 0, `profile ${P}`, line);
+            const h = p.lines.findIndex((l) => l.kind === kind && l.scope === kind + ':' + idx);
+            if (h < 0) lines.splice(endIndex(p), 0, `${kind} ${idx}`, line);
             else {
               let e = p.lines.findIndex((l, k) => k > h && ['profile', 'rateprofile', 'save', 'batchend'].includes(l.kind));
               e = e < 0 ? trimmedEnd() : backOver(e);
@@ -107,7 +112,7 @@
 
   // A standalone script with only our changes – safest thing for a beginner to paste.
   function buildPatch(ops, opt) {
-    const P = (opt && opt.profile) || 0;
+    const P = (opt && opt.profile) || 0, RP = (opt && opt.rateProfile) || 0;
     const out = ['# QuadTune patch – paste into Betaflight Configurator > CLI tab', ''];
     const by = (t) => ops.filter((o) => o.t === t);
     by('feature').forEach((o) => out.push(`feature ${o.on ? '' : '-'}${o.name}`));
@@ -117,6 +122,8 @@
     sets.filter((o) => FPV.scopeOf(o.name) === 'master').forEach((o) => out.push(`set ${o.name} = ${o.value}`));
     const prof = sets.filter((o) => FPV.scopeOf(o.name) === 'profile');
     if (prof.length) { out.push('', `profile ${P}`); prof.forEach((o) => out.push(`set ${o.name} = ${o.value}`)); }
+    const rate = sets.filter((o) => FPV.scopeOf(o.name) === 'rateprofile');
+    if (rate.length) { out.push('', `rateprofile ${RP}`); rate.forEach((o) => out.push(`set ${o.name} = ${o.value}`)); }
     out.push('', 'save');
     return out.join('\n');
   }

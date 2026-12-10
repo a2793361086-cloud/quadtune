@@ -48,3 +48,6 @@ td.arrow{white-space:nowrap;font-family:ui-monospace,Menlo,monospace}
 footer{color:var(--mute);font-size:12px;padding-bottom:30px}
 [hidden]{display:none!important}
 @media(max-width:560px){.dev{grid-template-columns:1fr}}
+
+.check-list{list-style:none;padding:0;margin:.3rem 0 1rem}.check-list li{margin:.35rem 0}.check-list label{display:flex;gap:.5rem;align-items:flex-start;cursor:pointer}
+#tab-check h4{margin:1rem 0 .2rem}

@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>QuadTune – Easy Betaflight Tuning</title>
 <link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#14171c">
 </head>
 <body>
 <div class="warn bad" role="note" style="margin:0;border-radius:0;text-align:center">
@@ -78,6 +81,8 @@
   <p>For each device on your quad, pick the <b>UART</b> it is soldered to (look at the pad labels, e.g. <code>R6/T6</code> = UART6). Leave the rest "not used".</p>
   <div id="devices"></div>
   <div id="portWarn" class="warn" hidden></div>
+  <label class="wide">Stick rates (how fast the quad rolls) <small id="ratesHint"></small>
+    <select id="rates"><option value="">Keep my current rates</option></select></label>
   <div class="checks">
     <label class="check"><input type="checkbox" id="doSetup" checked> Configure ports &amp; basics (UARTs, receiver, OSD, battery, arming)</label>
     <label class="check"><input type="checkbox" id="doTune" checked> Tune PIDs &amp; filters</label>
@@ -113,6 +118,7 @@
     <button data-tab="changes" class="on">Changes</button>
     <button data-tab="patch">Patch to paste</button>
     <button data-tab="full" id="fullTab">Full CLI (edited)</button>
+    <button data-tab="check">Pre-flight checklist</button>
     <button data-tab="how">How to apply</button>
   </div>
   <div id="tab-changes"></div>
@@ -124,6 +130,7 @@
     <textarea id="fullOut" rows="18" readonly spellcheck="false"></textarea>
     <div class="row"><button data-copy="fullOut">Copy</button><button data-dl="fullOut" data-name="quadtune-full.txt">Download</button></div>
   </div>
+  <div id="tab-check" hidden></div>
   <div id="tab-how" hidden>
     <ol class="how">
       <li><b>Remove props.</b> Always, while the quad is plugged in on the bench.</li>
@@ -151,6 +158,7 @@
     </div>
     <div id="aiOut" class="hint"></div>
   </div>
+  <div class="row"><button id="shareLink">🔗 Copy a link to this quad setup</button><span id="shareInfo" class="hint"></span></div>
   <div class="nav"><button data-go="3">← Back</button><span></span></div>
 </section>
 </main>
@@ -162,6 +170,7 @@
 <script src="js/blackbox.js"></script>
 <script src="js/tune.js"></script>
 <script src="js/setup.js"></script>
+<script src="js/extras.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/serial.js"></script>
 <script src="js/app.js"></script>
