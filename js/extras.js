@@ -24,6 +24,19 @@
     return ops;
   };
 
+  // Plain-language problem descriptions -> the symptom flags the tune engine understands.
+  FPV.symptomsFromText = function (text) {
+    const t = String(text || '').toLowerCase(), out = new Set();
+    const has = (re) => re.test(t);
+    if (has(/\b(hot|overheat\w*|burn\w*|too warm|melt\w*)\b.*\b(motor|esc)|\b(motor|esc)s?\b.*\b(hot|overheat\w*|burn\w*|warm)\b/)) out.add('hot');
+    if (has(/prop ?wash|descent wobble|wobbl\w* (on|when|during) (descen|throttle|punch)|jello on desc/)) out.add('propwash');
+    if (has(/bounce ?back|bounces? back|overshoot|rebound/)) out.add('bounceback');
+    if (has(/oscillat|vibrat|shak(e|ing)|buzz\w*|jitter\w*|wobbl\w*|resonan\w*/) && !out.has('propwash')) out.add('oscillation');
+    if (has(/sluggish|slow to respond|laggy|mushy|soft(ly)? (feel|stick)|doesn'?t (respond|snap)/)) out.add('sluggish');
+    if (has(/twitch\w*|jerky|too sensitive|nervous|darty/)) out.add('twitchy');
+    return Array.from(out);
+  };
+
   // Which rate preset suits a quad (used to pre-select the dropdown).
   FPV.suggestRates = function (q) {
     if (q.skill === 'beginner' && q.propSize > 2) return 'beginner';

@@ -143,6 +143,10 @@ FPV.PRESETS.forEach((p) => {
   assert(get(tp, 'd_roll') >= get(tp, 'd_min_roll'), p.id + ' D max >= D min');
 });
 assert(FPV.PRESETS.length >= 14, 'preset count');
+const stx = FPV.symptomsFromText('My motors get really hot and it has bad propwash, also feels twitchy');
+assert(['hot', 'propwash', 'twitchy'].every((x) => stx.includes(x)) && !stx.includes('oscillation'), 'free text -> symptoms: ' + stx);
+assert(FPV.symptomsFromText('oscillates at full throttle').includes('oscillation'));
+assert.strictEqual(FPV.symptomsFromText('flies great').length, 0);
 FPV.PRESETS.forEach((p) => {
   const w = FPV.computeTune({ ...p.fields, symptoms: [] }).warnings.filter((x) => /Check the (cell|weight)|dangerous|underpowered/.test(x));
   assert.strictEqual(w.length, 0, p.id + ' triggers a sanity warning: ' + w.join(' / '));

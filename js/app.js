@@ -109,6 +109,7 @@
 
   g('generate').onclick = () => {
     const q = (S.quad = readQuad());
+    q.symptoms = Array.from(new Set(q.symptoms.concat(FPV.symptomsFromText(g('userNote').value))));
     if (BB && g('bbUse').checked) {
       q.symptoms = Array.from(new Set(q.symptoms.concat(BB.symptoms)));
       q.noiseT = BB.noiseT;
@@ -130,6 +131,9 @@
       S.baseOps.push({ t: 'set', name: 'battery_capacity', value: Math.round(q.capacity), why: 'Lets the OSD show mAh used and a battery gauge' });
     if (g('cli').value.trim()) {
       const p = FPV.cli.parse(g('cli').value);
+      const sb = board();
+      if (p.board && !/^generic/.test(sb.id) && !(sb.id.toLowerCase() === p.board.toLowerCase() || sb.id.toLowerCase().endsWith('_' + p.board.toLowerCase())))
+        S.warnings.unshift(`The CLI you pasted is from a "${p.board}" board but you selected "${sb.name}". If the board is wrong, the UART setup will be wrong too. Pick the right board in step 2 (or untick "Configure ports").`);
       if (p.version && parseFloat(p.version) < 4.3) S.warnings.unshift(`Your firmware is Betaflight ${p.version}. These settings need 4.3 or newer – update firmware first, or some lines will error.`);
     }
     render();
