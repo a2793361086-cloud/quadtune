@@ -269,6 +269,77 @@
       sources: [['Oscar Liang review', 'https://oscarliang.com/geprc-cinelog35-v2/'], ['NewBeeDrone listing', 'https://newbeedrone.com/a/p/products/geprc-cinelog35-v2-analog-fpv-drone']],
       keepPorts: true,
     },
+    // ---- more cinewhoops and 5" freestyle BNFs ----
+    {
+      id: 'pavo25',
+      name: 'BetaFPV Pavo25 (2.5" cinewhoop, 4S)',
+      fields: { propSize: 2.5, blades: 3, cells: 4, hv: false, capacity: 750, auw: 240, kv: 4500, poles: 14, frame: 'rigid', motors: 'new', props: 'good',
+        mount: 'soft', cap: 'no', bidir: 'unsure', style: 'cinematic', skill: 'beginner' },
+      specs: '108 mm 2.5" ducted frame · Gemfan D63 3-blade props · 1404 4500KV motors · F405 AIO 20A FC · 140–153 g bare (analog to Caddx HD), ~240 g with a 4S 750 mAh pack',
+      verify: [
+        'The Pavo25 V2 is a different quad (1506 4200KV motors). Check which one you have.',
+        'Weight depends on the video system and battery (4S 650–850 mAh fits). Put your real flying weight in the weight field.',
+        'ESC firmware is not stated. Set bidirectional DShot to Yes only if enabled.',
+      ],
+      sources: [['BetaFPV product page', 'https://betafpv.com/products/pavo25-whoop-quadcopter'], ['Oscar Liang review', 'https://oscarliang.com/betafpv-pavo25-whoop']],
+      keepPorts: true,
+    },
+    {
+      id: 'protek25_hd',
+      name: 'iFlight ProTek25 HD (2.5" cinewhoop, 4S)',
+      fields: { propSize: 2.5, blades: 3, cells: 4, hv: false, capacity: 850, auw: 295, kv: 5500, poles: 14, frame: 'rigid', motors: 'new', props: 'good',
+        mount: 'soft', cap: 'no', bidir: 'unsure', style: 'cinematic', skill: 'beginner' },
+      specs: '114 mm 2.5" ducted frame · XING 1404 5500KV motors (HD BNF) · 4S 850 mAh · ~194 g bare (HD), ~295 g with a 4S 850 mAh pack',
+      verify: [
+        'The analog version is lighter (~174 g bare) and older listings give 4600KV motors. Check your motor sticker and enter your KV.',
+        'Prop blade count (3) is assumed.',
+        'Battery weight is estimated (~100 g). Put your real flying weight in the weight field.',
+      ],
+      sources: [['iFlight ProTek25 HD page', 'https://shop.iflight.com/ProTek25-HD-BNF-Pro1846'], ['Nord FPV review', 'https://nordfpv.com/blogs/news/review-iflight-protek25']],
+      keepPorts: true,
+    },
+    {
+      id: 'protek35_6s',
+      name: 'iFlight ProTek35 V1.4 HD (3.5" cinewhoop, 6S)',
+      fields: { propSize: 3.5, blades: 3, cells: 6, hv: false, capacity: 1400, auw: 588, kv: 2300, poles: 14, frame: 'rigid', motors: 'new', props: 'good',
+        mount: 'soft', cap: 'yes', bidir: 'unsure', style: 'cinematic', skill: 'experienced' },
+      specs: '151 mm 3.5" ducted frame · XING 2205 2300KV motors · 6S 1300–1400 mAh · ~363 g bare, ~588 g takeoff with a 6S 1400 mAh pack (listed)',
+      verify: [
+        'The 4S analog ProTek35 is a different quad (2203.5 3600KV, ~305 g bare).',
+        'Prop blade count (3) is assumed.',
+        'Weight changes with camera and battery. Put your real flying weight in the weight field.',
+      ],
+      sources: [['iFlight ProTek35 V1.4 6S O3 page', 'https://shop.iflight.com/ProTek35-V1.4-O3-6S-HD-Pro2033'], ['GetFPV listing', 'https://www.getfpv.com/iflight-protek35-v1-4-3-5-6s-cinewhoop-hd-w-dji-o3.html']],
+      keepPorts: true,
+    },
+    {
+      id: 'mark5_hd_6s',
+      name: 'GEPRC MARK5 HD (5" freestyle, 6S)',
+      fields: { propSize: 5, blades: 3, cells: 6, hv: false, capacity: 1300, auw: 595, kv: 1960, poles: 14, frame: 'rigid', motors: 'new', props: 'good',
+        mount: 'soft', cap: 'yes', bidir: 'unsure', style: 'freestyle', skill: 'experienced' },
+      specs: '5" 225 mm frame · SPEEDX2 2107.5 1960KV motors (6S version) · 6S 1050–1550 mAh · ~405–410 g bare (O3 / Air Unit), ~595 g with a 6S 1300 mAh pack',
+      verify: [
+        'The 4S version uses 2450KV motors. Check your sticker.',
+        'Battery weight is estimated (~190 g). Put your real flying weight in the weight field.',
+        'ESC firmware is not stated. Set bidirectional DShot to Yes only if enabled.',
+      ],
+      sources: [['Banggood listing', 'https://www.banggood.com/GEPRC-MARK5-Wide-X-O4-Pro-225mm-5-Inch-6S-RC-FPV-Racing-Drone-PNP-BNF-with-2107_5-1960KV-Motor-p-2034078.html'], ['RacedayQuads listing', 'https://www.racedayquads.com/products/geprc-bnf-mark5-hd-6s-5-quad-w-dji-o3-air-unit-elrs-2-4ghz']],
+      keepPorts: true,
+    },
+    {
+      id: 'nazgul5_v3_hd',
+      name: 'iFlight Nazgul5 V3 HD (5" freestyle, 6S)',
+      fields: { propSize: 5, blades: 3, cells: 6, hv: false, capacity: 1400, auw: 700, kv: 1800, poles: 14, frame: 'rigid', motors: 'new', props: 'good',
+        mount: 'soft', cap: 'yes', bidir: 'unsure', style: 'freestyle', skill: 'experienced' },
+      specs: '5" True-X frame · XING-E Pro 2207 motors · 6S 1400 mAh · listed ~620 g (HD) takeoff weight',
+      verify: [
+        'Motor KV is NOT confirmed (1800 is an estimate from one retailer). Check your motor sticker and enter your KV.',
+        'Listings disagree on weight: 620 g (HD) vs ~660 g (analog with 6S 1400 mAh). 700 g is a guess. Put your real flying weight in the weight field.',
+        'ESC firmware is not stated. Set bidirectional DShot to Yes only if enabled.',
+      ],
+      sources: [['iFlight Nazgul5 V3 6S HD page', 'https://shop.iflight.com/Nazgul5-V3-6S-HD-Pro1891'], ['GetFPV listing', 'https://www.getfpv.com/drone-brands/iflight/iflight-nazgul5-v3-hd-5-fpv-freestyle-bnf-w-dji-o3-air-unit-6s.html']],
+      keepPorts: true,
+    },
   ];
 
   const ENUM_FILTER =['PT1', 'BIQUAD', 'PT2', 'PT3'];

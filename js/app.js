@@ -9,6 +9,8 @@
   g('boardList').innerHTML = FPV.BOARDS.map((b) => `<option value="${esc(b.name)}"></option>`).join('');
   g('board').value = FPV.BOARDS[0].name;
 
+  const pill = document.querySelector('.pills li');
+  if (pill) pill.textContent = `${FPV.PRESETS.length} ready-to-fly presets`;
   // ---------- BNF presets
   g('preset').insertAdjacentHTML('beforeend', FPV.PRESETS.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join(''));
   g('preset').onchange = () => {
@@ -60,7 +62,7 @@
       const opts = ['<option value="">— not used —</option>']
         .concat(b.uarts.map((u) => `<option value="${u}"${cur === u ? ' selected' : ''}>UART${u}${b.hints && b.hints[u] ? ' (' + esc(b.hints[u]) + ')' : ''}</option>`))
         .join('');
-      return `<div class="dev"><div><b>${esc(d.label)}</b><small>${esc(d.help)}</small></div><select data-dev="${d.id}">${opts}</select></div>`;
+      return `<div class="dev"><div><b>${esc(d.label)}</b><small>${esc(d.help)}</small></div><select data-dev="${d.id}" aria-label="${esc(d.label)}: which UART is it wired to">${opts}</select></div>`;
     }).join('');
     $$('#devices select').forEach((sel) => (sel.onchange = () => { S.assign[sel.dataset.dev] = { uart: sel.value ? +sel.value : null }; validatePorts(); }));
     validatePorts();
@@ -140,7 +142,7 @@
       S.warnings.push(...r.warnings); S.notes.push(...r.notes); S.summary = r.summary;
     }
     if (g('doSetup').checked) {
-      const s = FPV.buildSetup({ board: board(), assignments: assignments(), clearUnassigned: g('clearUnassigned').checked, hv: q.hv, arm: g('armSw').checked, angle: g('angleSw').checked, turtle: g('turtleSw').checked, beeper: g('beeperSw').checked });
+      const s = FPV.buildSetup({ board: board(), assignments: assignments(), clearUnassigned: g('clearUnassigned').checked, hv: q.hv, arm: g('armSw').checked, angle: g('angleSw').checked, turtle: g('turtleSw').checked, beeper: g('beeperSw').checked, gpsRescue: g('gpsRescue').checked, propSize: q.propSize });
       s.ops.forEach((o) => { if (!(o.t === 'set' && S.baseOps.some((b) => b.t === 'set' && b.name === o.name))) S.baseOps.push(o); });
       S.warnings.push(...s.warnings);
     }

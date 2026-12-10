@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0
+- **CLI health check:** paste `diff all` and get warnings for common traps (no ARM switch, ARM assigned twice, RPM filter without bidirectional DShot, analog motor protocol, debug mode left on, low battery cut-off, wrong motor pole count, one UART given two functions).
+- **GPS Rescue (opt-in):** if a GPS is assigned, optionally sets the GPS-RESCUE failsafe, minimum satellites, return height and speed.
+- **Estimated flight time** in the result (rough, needs weight and battery size).
+- 5 more presets: Pavo25, ProTek25 HD, ProTek35 V1.4 HD, MARK5 HD, Nazgul5 V3 HD (19 total).
+- Every control now has an accessible name; `simplified_pids_mode` allowed values corrected (OFF/RP/RPY).
+
 ## 0.4.1
 - **Bug fix:** the battery capacity setting was written as `battery_capacity`, which is not a Betaflight setting in any version (it is `bat_capacity`), so the FC rejected that line. Fixed.
 - **Betaflight 2025.12+ support:** newer firmware renamed the D settings (`d_roll` is the base D, `d_max_roll` the maximum, no more `d_min_roll`) and moved battery settings into a `battery_profile` block. QuadTune now detects the version from your CLI (or you pick it in step 3) and writes the right names and blocks.

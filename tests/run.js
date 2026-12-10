@@ -321,7 +321,7 @@ const emitted = (scheme) => {
   FPV.computeTune({ ...quad, capacity: 500, symptoms: [] }).changes.forEach((c) => ops.push({ t: 'set', name: c.name }));
   FPV.RATE_PRESETS.forEach((r) => FPV.ratesOps(r.id).forEach((o) => ops.push(o)));
   FPV.profileVariants({ ...quad, symptoms: [] }, 0).forEach((o) => ops.push(o));
-  FPV.DEVICES.forEach((d) => FPV.buildSetup({ board: { uarts: [1, 2, 3, 4, 5, 6] }, assignments: [{ device: d.id, uart: 1 }], clearUnassigned: true, hv: true, arm: true, angle: true, turtle: true, beeper: true }).ops.forEach((o) => ops.push(o)));
+  FPV.DEVICES.forEach((d) => FPV.buildSetup({ board: { uarts: [1, 2, 3, 4, 5, 6] }, assignments: [{ device: d.id, uart: 1 }], clearUnassigned: true, hv: true, arm: true, angle: true, turtle: true, beeper: true, gpsRescue: true, propSize: 5 }).ops.forEach((o) => ops.push(o)));
   const names = new Set(FPV.adaptOps(ops, scheme).filter((o) => o.t === 'set').map((o) => o.name));
   FPV.setFirmware('old');
   return names;
@@ -349,5 +349,11 @@ assert.strictEqual(FPV.flightTime({ ...quad, auw: 0, capacity: 500 }), null); as
 FPV.PRESETS.forEach((p) => { const m = FPV.flightTime(p.fields); assert(m > 1.5 && m < 15, `${p.id} flight time ${m && m.toFixed(1)} min is plausible`); });
 assert(FPV.flightTime({ ...quad, capacity: 1500 }) > FPV.flightTime({ ...quad, capacity: 1000 }), 'bigger battery flies longer');
 assert(FPV.flightTime({ ...quad, capacity: 1300, style: 'race' }) < FPV.flightTime({ ...quad, capacity: 1300, style: 'cinematic' }), 'racing drains faster than cinematic');
+
+// --- GPS rescue only applies when a GPS is assigned
+const gpsOn = FPV.buildSetup({ board: { uarts: [1, 2, 3, 4] }, assignments: [{ device: 'gps', uart: 3 }], gpsRescue: true, propSize: 5 });
+assert(gpsOn.ops.some((o) => o.name === 'failsafe_procedure' && o.value === 'GPS-RESCUE') && gpsOn.warnings.some((w) => /GPS Rescue is on/.test(w)), 'GPS rescue set up');
+assert(!FPV.buildSetup({ board: { uarts: [1, 2, 3, 4] }, assignments: [], gpsRescue: true }).ops.some((o) => o.name === 'failsafe_procedure'), 'no GPS => no rescue');
+assert(!FPV.buildSetup({ board: { uarts: [1, 2, 3, 4] }, assignments: [{ device: 'gps', uart: 3 }] }).ops.some((o) => o.name === 'failsafe_procedure'), 'rescue is opt-in');
 
 console.log('All tests passed.');

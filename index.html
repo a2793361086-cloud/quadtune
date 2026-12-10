@@ -95,6 +95,7 @@
     <label class="check"><input type="checkbox" id="armSw" checked> Arm switch on AUX1 (high = armed)</label>
     <label class="check"><input type="checkbox" id="angleSw" checked> Angle (self-level) mode on AUX2 – great for learning</label>
     <label class="check"><input type="checkbox" id="turtleSw"> Turtle mode (flip over after a crash) on AUX3 <small>– needs a radio switch on AUX3; switch it on only while disarmed after a crash</small></label>
+    <label class="check"><input type="checkbox" id="gpsRescue"> GPS Rescue failsafe <small>– only if you assigned a GPS above; flies the quad home if the radio link is lost</small></label>
     <label class="check"><input type="checkbox" id="beeperSw"> Beeper switch on AUX4 <small>– helps find a lost quad</small></label>
   </div>
   <div class="nav"><button data-go="1">← Back</button><button class="primary" data-go="3">Next →</button></div>
@@ -106,12 +107,12 @@
   <p>In Betaflight Configurator open the <b>CLI</b> tab, type <code>diff all</code>, copy the output and paste it below. We'll edit your values in place and show exactly what changed. Skip this to get a clean patch instead.</p>
   <div class="row"><button id="usbRead">🔌 Read from my flight controller (USB)</button><span id="usbInfo" class="hint"></span></div>
   <p class="hint">Plug the FC in by USB, <b>close Betaflight Configurator</b>, then click. Works in desktop Chrome or Edge. Or paste manually:</p>
-  <textarea id="cli" rows="14" spellcheck="false" placeholder="# Betaflight / STM32F405 (S405) 4.5.1 ...&#10;set p_roll = 45&#10;..."></textarea>
-  <div class="row"><input type="file" id="cliFile" accept=".txt,.cli,.log"> <span id="cliInfo" class="hint"></span></div>
+  <textarea id="cli" aria-label="Betaflight CLI output (diff all)" rows="14" spellcheck="false" placeholder="# Betaflight / STM32F405 (S405) 4.5.1 ...&#10;set p_roll = 45&#10;..."></textarea>
+  <div class="row"><input type="file" id="cliFile" aria-label="Load a CLI text file" accept=".txt,.cli,.log"> <span id="cliInfo" class="hint"></span></div>
   <div id="cliDoctor"></div>
   <h3>Blackbox log <small>optional – makes the tune data-driven</small></h3>
   <p class="hint">Fly 30 s+ with blackbox on (2 kHz+ rate, ideally debug mode GYRO_SCALED). Load the <b>.bbl / .bfl</b> file straight from your SD card or flash (experimental reader), or a <b>CSV</b> exported from Betaflight Blackbox Explorer. We measure noise, propwash, bounceback and motor load, then adjust the tune.</p>
-  <div class="row"><input type="file" id="bbFile" accept=".bbl,.bfl,.csv,.txt"> <label class="check"><input type="checkbox" id="bbUse" checked> Use findings in the tune</label></div>
+  <div class="row"><input type="file" id="bbFile" aria-label="Load a blackbox log" accept=".bbl,.bfl,.csv,.txt"> <label class="check"><input type="checkbox" id="bbUse" checked> Use findings in the tune</label></div>
   <div id="bbOut"></div>
   <label class="check"><input type="checkbox" id="multiProfile"> Also fill the other two PID profiles with a <b>Smooth</b> and a <b>Sharp</b> variant <small>(overwrites whatever is in them; you flip between them from the OSD or a switch)</small></label>
   <label>Betaflight version <small>(newer firmware renamed some settings; we handle both)</small>
@@ -134,11 +135,11 @@
   </div>
   <div id="tab-changes"></div>
   <div id="tab-patch" hidden>
-    <textarea id="patchOut" rows="18" readonly spellcheck="false"></textarea>
+    <textarea id="patchOut" aria-label="Patch to paste into the Betaflight CLI" rows="18" readonly spellcheck="false"></textarea>
     <div class="row"><button data-copy="patchOut">Copy</button><button data-dl="patchOut" data-name="quadtune-patch.txt">Download</button></div>
   </div>
   <div id="tab-full" hidden>
-    <textarea id="fullOut" rows="18" readonly spellcheck="false"></textarea>
+    <textarea id="fullOut" aria-label="Your full CLI with the changes applied" rows="18" readonly spellcheck="false"></textarea>
     <div class="row"><button data-copy="fullOut">Copy</button><button data-dl="fullOut" data-name="quadtune-full.txt">Download</button></div>
   </div>
   <div id="tab-check" hidden></div>
@@ -163,7 +164,7 @@
     <h3>AI review <small>optional</small></h3>
     <p class="hint">Claude double-checks the tune and may suggest small tweaks. Only your build description and the proposed values are sent – never your CLI. Suggestions are clamped to safe ranges. Your API key stays in this browser tab.</p>
     <div class="row">
-      <input id="apiKey" type="password" placeholder="Anthropic API key (sk-ant-…)" autocomplete="off">
+      <input id="apiKey" aria-label="Anthropic API key" type="password" placeholder="Anthropic API key (sk-ant-…)" autocomplete="off">
       <button id="askAI">Ask Claude to review</button>
       <button id="undoAI" hidden>Undo AI changes</button>
     </div>

@@ -43,6 +43,16 @@
       if (board.reserved && board.reserved[u]) ops.push({ t: 'serial', id: u - 1, line: serialLine(u, 1), why: `UART${u}: ${board.reserved[u]}` });
       else if (o.clearUnassigned) ops.push({ t: 'serial', id: u - 1, line: serialLine(u, 0), why: `UART${u} unused – cleared to avoid conflicts` });
     });
+    // Optional GPS Rescue failsafe (only when a GPS is actually assigned to a UART)
+    if (o.gpsRescue && Object.values(assigned).some((d) => d.id === 'gps')) {
+      const small = (o.propSize || 5) <= 3;
+      ops.push({ t: 'set', name: 'failsafe_procedure', value: 'GPS-RESCUE', why: 'If the radio link is lost the quad climbs and flies back to where it armed' });
+      ops.push({ t: 'set', name: 'gps_rescue_min_sats', value: 8, why: 'Needs 8 satellites before the rescue is trusted' });
+      ops.push({ t: 'set', name: 'gps_rescue_alt_mode', value: 'MAX_ALT', why: 'Climbs to the highest point of the flight (or the return height) before heading home' });
+      ops.push({ t: 'set', name: 'gps_rescue_return_alt', value: 40, why: 'Return height in metres. Must clear the trees and buildings around where you fly' });
+      ops.push({ t: 'set', name: 'gps_rescue_ground_speed', value: small ? 600 : 900, why: 'Return speed in cm/s' });
+      warnings.push('GPS Rescue is on: the quad will not arm until the GPS has a fix (it needs a view of the sky), and the return height is 40 m. Check that is above nearby obstacles, and test rescue low and in an open field first.');
+    }
     // Basics
     ops.push({ t: 'set', name: 'motor_pwm_protocol', value: 'DSHOT300', why: 'Reliable digital motor protocol for all modern ESCs' });
     ops.push({ t: 'set', name: 'vbat_max_cell_voltage', value: o.hv ? 435 : 420, why: o.hv ? 'LiHV battery' : 'Standard LiPo' });
